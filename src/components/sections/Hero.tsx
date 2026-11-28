@@ -13,8 +13,8 @@ export function Hero() {
 
   return (
     <Section id="home" headingId="hero-name" fullHeight>
-      <div className="grid gap-8 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] lg:items-end lg:gap-10">
-        <div className="panel p-7 sm:p-10 lg:p-12">
+      <div className="grid gap-8 @4xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] @4xl:items-end @4xl:gap-10">
+        <div className="panel p-7 sm:p-10 @4xl:p-12">
           <h1 id="hero-name" className="font-display text-display font-bold text-ink">
             {wire.name}
           </h1>

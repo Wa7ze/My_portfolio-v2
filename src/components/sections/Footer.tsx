@@ -47,7 +47,7 @@ export function Footer() {
 
   return (
     <footer id="footer" tabIndex={-1} className="relative px-5 pt-20 pb-16 outline-none sm:px-8 md:pt-28">
-      <div className="mx-auto max-w-content">
+      <div className="@container story-col">
         <Eyebrow>{wire.eyebrows.footer}</Eyebrow>
         <div className="max-w-xl panel p-6 sm:p-8" dir="ltr" aria-hidden="true">
           <div className="flex justify-between label-mono text-ink-3">

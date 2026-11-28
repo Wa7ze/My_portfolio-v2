@@ -23,8 +23,8 @@ export function About() {
       <SectionHeading id="about-title">{t.aboutPageTitle}</SectionHeading>
       <p className="mt-3 text-lead text-ink-2">{t.aboutPageSubtitle}</p>
 
-      <div className="mt-10 grid gap-6 lg:grid-cols-3">
-        <article className="panel p-7 sm:p-8 lg:col-span-2" aria-labelledby="summary-title">
+      <div className="mt-10 grid gap-6 @4xl:grid-cols-3">
+        <article className="panel p-7 sm:p-8 @4xl:col-span-2" aria-labelledby="summary-title">
           <h3 id="summary-title" className="font-display text-h3 font-semibold text-ink">
             {t.summaryTitle}
           </h3>
@@ -55,7 +55,7 @@ export function About() {
       </div>
 
       <h3 className="mt-16 font-display text-h2 font-semibold text-ink">{t.educationTitle}</h3>
-      <ul className="mt-6 grid gap-4 md:grid-cols-2">
+      <ul className="mt-6 grid gap-4 @xl:grid-cols-2">
         {education[locale].map((edu) => (
           <li key={edu.degree} className="panel p-6">
             <p className="font-semibold text-ink">
@@ -86,7 +86,7 @@ function CertificateGrid({ entries, featured = false }: { entries: Certificate[]
   const all = [...featuredCertificates, ...otherCertificates];
 
   return (
-    <ul className={`mt-5 grid gap-4 sm:grid-cols-2 ${featured ? 'lg:grid-cols-3' : 'lg:grid-cols-3'}`}>
+    <ul className={`mt-5 grid gap-4 @lg:grid-cols-2 ${featured ? '@4xl:grid-cols-3' : '@4xl:grid-cols-3'}`}>
       {entries.map((cert) => {
         const img = image(cert.image);
         return (

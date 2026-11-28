@@ -37,6 +37,20 @@
   -webkit-backdrop-filter: blur(var(--blur-panel)) saturate(1.2);
 }
 
+/* Content column. Below 1024px: centred, max-w-content. From 1024px: starts at the inline-start edge
+   and ends at --story-split, leaving the rest of the viewport to the story (logical: flips in RTL). */
+@utility story-col {
+  width: 100%;
+  max-width: var(--container-content);
+  margin-inline: auto;
+  @media (width >= 64rem) {
+    max-width: none;
+    margin-inline: var(--story-col-start) 0;
+    /* Section padding (2rem) + start offset + width = --story-split */
+    width: calc(var(--story-split) - 2rem - var(--story-col-start));
+  }
+}
+
 /* Round icon button used by the lightbox and terminal */
 @utility lb-btn {
   display: inline-grid;

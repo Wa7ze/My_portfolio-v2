@@ -62,7 +62,7 @@ function ProjectCard({
       ref={cardRef}
       className={`overflow-hidden panel transition-[border-color] duration-300 ${expanded ? 'border-amber/50' : ''}`}
     >
-      <div className="grid md:grid-cols-[minmax(0,1fr)_17rem] lg:grid-cols-[minmax(0,1fr)_22rem]">
+      <div className="grid @2xl:grid-cols-[minmax(0,1fr)_17rem] @4xl:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="p-6 sm:p-8">
           <button
             type="button"
@@ -92,7 +92,7 @@ function ProjectCard({
           type="button"
           onClick={() => openLightbox(gallery, Math.max(0, project.gallery.indexOf(project.cover)))}
           aria-label={wire.a11y.viewFullSize(project.title)}
-          className="group relative hidden overflow-hidden border-s border-line bg-navy-950 md:block"
+          className="group relative hidden overflow-hidden border-s border-line bg-navy-950 @2xl:block"
         >
           <img
             src={cover.thumb}

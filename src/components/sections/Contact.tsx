@@ -35,7 +35,7 @@ export function Contact() {
 
   return (
     <Section id="contact" headingId="contact-title">
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+      <div className="grid gap-6 @4xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
         <div className="panel p-7 sm:p-10">
           <SectionHeading id="contact-title">{t.contactTitle}</SectionHeading>
           <p className="mt-4 max-w-prose text-lead text-ink-2">{t.contactSubtitle}</p>
@@ -48,7 +48,7 @@ export function Contact() {
               return ok();
             }}
           />
-          <ul className="mt-10 grid gap-3 sm:grid-cols-2">
+          <ul className="mt-10 grid gap-3 @lg:grid-cols-2">
             {socialLinks.map((link) => (
               <li key={link.id}>
                 <NetLink

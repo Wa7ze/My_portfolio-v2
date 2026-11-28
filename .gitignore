@@ -1,6 +1,10 @@
 # Legacy Flutter source (read-only reference, never committed)
 legacy/
 
+# Secrets
+.env
+.env.*
+
 # Dependencies and build output
 node_modules/
 dist/

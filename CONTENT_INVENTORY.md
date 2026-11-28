@@ -122,7 +122,7 @@ Every section has an English-only, LTR "protocol" eyebrow label above its headin
 
 ### 3.0 Persistent chrome
 **Nav bar** (`lib/navigation/nav_bar.dart`): fixed top, 64px, translucent and blurred
-- [x] Logo text `<mm/>`. Click → scroll to Home. **Long-press → opens the hidden terminal** (§6.6).
+- [x] Logo text `<mm/>`. Click → scroll to Home. **Long-press → opens the hidden terminal** (§6.6). — ✎ **Changed (decision, 2026-11-27, STORY.md "Layout"):** the header brand text is now **"Life of a Request"** (Arabic: **"حياة طلب"**, localized, mirrored to the top right in RTL). Click and long-press behave as before. The `<mm/>` favicon and icon set are unchanged.
 - [x] Nav items in order (EN / AR):
   - [x] `Home` / `الرئيسية` → `#home`
   - [x] `About` / `نبذة عني` → `#about`

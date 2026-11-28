@@ -11,7 +11,7 @@ import { CloseIcon, MenuIcon } from '../ui/Icons';
 const LONG_PRESS_MS = 500;
 
 /**
- * Fixed top nav (legacy lib/navigation/nav_bar.dart): `<mm/>` logo (click → home, long-press →
+ * Fixed top nav (legacy lib/navigation/nav_bar.dart): brand text ("Life of a Request", localized; was `<mm/>`) (click → home, long-press →
  * hidden terminal), section links with an active underline bound to scroll position, and the
  * EN/AR switch. Under 768px it collapses into a hamburger + dropdown sheet.
  */
@@ -62,10 +62,9 @@ export function NavBar() {
   return (
     <header className="fixed inset-x-0 top-0 z-nav">
       <div className="border-b border-line bg-navy-950/70 px-5 backdrop-blur-[var(--blur-nav)] sm:px-8">
-        <div className="mx-auto flex h-16 max-w-content items-center gap-6">
+        <div className="mx-auto flex h-16 max-w-content items-center gap-6 lg:max-w-none">
           <a
             href="#home"
-            dir="ltr"
             aria-label={wire.a11y.homeLink}
             onClick={(e) => {
               if (longPressed.current) {
@@ -85,9 +84,13 @@ export function NavBar() {
             onPointerUp={() => window.clearTimeout(pressTimer.current)}
             onPointerLeave={() => window.clearTimeout(pressTimer.current)}
             onContextMenu={(e) => longPressed.current && e.preventDefault()}
-            className="font-mono text-body font-bold text-ink select-none"
+            className="font-display text-body font-bold whitespace-nowrap text-ink select-none"
           >
-            <span className="text-amber">&lt;</span>mm<span className="text-amber">/&gt;</span>
+            <span
+              className="me-2 inline-block size-2 rounded-pill bg-amber align-middle shadow-glow-amber"
+              aria-hidden="true"
+            />
+            {t.brand}
           </a>
 
           <nav aria-label={wire.a11y.primaryNav} className="ms-auto hidden md:block">

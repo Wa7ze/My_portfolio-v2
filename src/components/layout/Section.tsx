@@ -34,7 +34,7 @@ export function Section({
         fullHeight ? 'flex min-h-dvh items-center pt-28' : ''
       } ${className}`}
     >
-      <div data-reveal={revealed ? 'done' : ''} className="mx-auto w-full max-w-content">
+      <div data-reveal={revealed ? 'done' : ''} className="@container story-col">
         <Eyebrow>{def.eyebrow}</Eyebrow>
         {children}
       </div>

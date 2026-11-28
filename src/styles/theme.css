@@ -120,4 +120,20 @@
 
   --bg-gradient: linear-gradient(180deg, var(--color-navy-950) 0%, var(--color-navy-800) 100%);
   --nav-height: 4rem;
+
+  /* Content / story split (STORY.md "Layout"): from 1024px the content column ends at
+     --story-split and the story's focal area takes the rest (mirrored in RTL). Mirrored in
+     src/story/layout.ts (STORY_SPLIT, STORY_GAP). */
+  --story-split: 58vw;
+  --story-col-start: clamp(0px, 2.5vw - 0.5rem, 3rem);
+  --story-opacity: 1;
+}
+
+/* Below 1024px the content is full width: the story plays behind it, dimmed, and panels get a
+   denser glass so text stays comfortably readable. */
+@media (width < 64rem) {
+  :root {
+    --story-opacity: 0.45;
+    --color-panel: rgb(15 26 49 / 0.82);
+  }
 }

@@ -20,6 +20,8 @@ export interface UiStrings {
   footerRights: string;
   footerBuiltWith: string;
 
+  /** Header brand text (STORY.md "Layout": the story's title). */
+  brand: string;
   heroTitle: string;
   heroSubtitle: string;
   heroCtaWork: string;
@@ -76,6 +78,7 @@ export const ui: Localized<UiStrings> = {
     // Updated per user decision: the site is no longer built with Flutter.
     footerBuiltWith: 'Built with React, TypeScript & GSAP',
 
+    brand: 'Life of a Request',
     heroTitle: 'Software Engineer',
     heroSubtitle: 'Building innovative solutions with Flutter, Python, and AI.',
     heroCtaWork: 'See My Work',
@@ -130,6 +133,7 @@ export const ui: Localized<UiStrings> = {
     footerRights: 'مازن مطران. جميع الحقوق محفوظة.',
     footerBuiltWith: 'صُنع باستخدام React وTypeScript وGSAP',
 
+    brand: 'حياة طلب',
     heroTitle: 'مهندس برمجيات',
     heroSubtitle: 'أبني حلولاً مبتكرة باستخدام Flutter وPython والذكاء الاصطناعي.',
     heroCtaWork: 'شاهد أعمالي',

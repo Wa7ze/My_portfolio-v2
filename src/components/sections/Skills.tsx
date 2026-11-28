@@ -11,7 +11,7 @@ export function Skills() {
   return (
     <Section id="skills" headingId="skills-title">
       <SectionHeading id="skills-title">{t.skillsTitle}</SectionHeading>
-      <div className="mt-10 grid gap-5 md:grid-cols-2">
+      <div className="mt-10 grid gap-5 @xl:grid-cols-2">
         {skillGroups.map((group) => {
           const name = group.name[locale];
           return (
