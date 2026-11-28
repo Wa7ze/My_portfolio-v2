@@ -29,6 +29,15 @@
   --color-ok: #5ef0a8;
   --color-err: #ff7a85;
 
+  /* Story scene themes (STORY.md "Scene color themes"), in order. Section 4's scene red is a deep
+     crimson so the SHIP word stays the brightest red on screen. */
+  --color-theme-blue: #3d8bff;
+  --color-theme-green: #3ddc84;
+  --color-theme-orange: #ff8a3d;
+  --color-theme-purple: #a66bff;
+  --color-theme-red: #b3122e;
+  --color-theme-yellow: #ffd447;
+
   --color-transparent: transparent;
   --color-current: currentColor;
 
