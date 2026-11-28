@@ -7,6 +7,8 @@ import { useIdleWatcher } from './components/interaction/useIdleWatcher';
 import { LatencyCounter } from './components/layout/LatencyCounter';
 import { NavBar } from './components/layout/NavBar';
 import { SkipLink } from './components/layout/SkipLink';
+import { StorySpacer } from './components/layout/StorySpacer';
+import { useStorySpacing } from './components/layout/useStorySpacing';
 import { About } from './components/sections/About';
 import { Approach } from './components/sections/Approach';
 import { Contact } from './components/sections/Contact';
@@ -49,6 +51,7 @@ export function App() {
 
 function Site() {
   useStartup();
+  useStorySpacing();
   useClickRouter();
   useIdleWatcher();
 
@@ -60,13 +63,19 @@ function Site() {
       <div className="relative z-content">
         <main id="main" tabIndex={-1} className="outline-none">
           <Hero />
+          <StorySpacer />
           <About />
+          <StorySpacer />
           <Skills />
+          <StorySpacer />
           <Projects />
           <Approach />
+          <StorySpacer />
           <Experience />
+          <StorySpacer />
           <Contact />
         </main>
+        <StorySpacer />
         <Footer />
       </div>
       <LatencyCounter />

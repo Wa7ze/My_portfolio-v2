@@ -51,6 +51,12 @@
   }
 }
 
+/* Breathing room between content blocks (STORY.md "PACING"; height set by StorySpacer.tsx). */
+.story-gap {
+  height: var(--story-gap, 35vh);
+  pointer-events: none;
+}
+
 /* Round icon button used by the lightbox and terminal */
 @utility lb-btn {
   display: inline-grid;

@@ -1,5 +1,6 @@
 import Lenis from 'lenis';
 import { gsap, ScrollTrigger } from './gsap';
+import { debugTuning } from '../story/config';
 import { easeInOutCubic, MOTION, prefersReducedMotion } from './motion';
 
 let lenis: Lenis | null = null;
@@ -13,7 +14,8 @@ let lenis: Lenis | null = null;
  */
 export function initSmoothScroll(): Lenis | null {
   if (lenis || prefersReducedMotion()) return lenis;
-  lenis = new Lenis({ autoRaf: false, anchors: false });
+  // Lerp from the story tuning (debug sliders may override it; see src/story/config.ts).
+  lenis = new Lenis({ autoRaf: false, anchors: false, lerp: debugTuning().lerp });
   lenis.on('scroll', ScrollTrigger.update);
   gsap.ticker.add((time) => lenis?.raf(time * 1000));
   gsap.ticker.lagSmoothing(0);
