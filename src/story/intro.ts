@@ -1,4 +1,5 @@
 import { gsap } from '../lib/gsap';
+import { signalIntroDone } from '../lib/introSignal';
 import { getLenis } from '../lib/smoothScroll';
 import { armStateOf } from './lib/armSolver';
 import { handInit, handTo } from './parts/rig';
@@ -27,11 +28,13 @@ export interface Intro {
 }
 
 /**
- * Whether the intro should play: not on a deep link (#section: the page jumps there instead) and not
- * when the browser restored a scrolled position.
+ * Whether the intro should play: every load starts at the top (index.html sets
+ * history.scrollRestoration = 'manual'), so it plays on every load and refresh, deep links included
+ * (their section is visited after it: lib/navigation goToInitialHash). Not if the visitor already
+ * scrolled while the boot loader was up.
  */
 export function shouldPlayIntro(): boolean {
-  return !window.location.hash && window.scrollY < 2;
+  return window.scrollY < 2;
 }
 
 export function createIntro(): Intro {
@@ -60,6 +63,7 @@ export function createIntro(): Intro {
     root.dataset.intro = 'done';
     getLenis()?.start();
     removeListeners();
+    signalIntroDone();
     // Drop the attribute once the content transition is over (no lingering transitions).
     window.setTimeout(() => delete root.dataset.intro, 900);
   };
@@ -128,6 +132,7 @@ export function createIntro(): Intro {
         finished = true;
         delete root.dataset.intro;
         getLenis()?.start();
+        signalIntroDone();
       }
     },
   };

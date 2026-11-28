@@ -1,5 +1,6 @@
 import { sectionById, sectionForHash } from '../content/sections';
 import type { SectionId } from '../content/types';
+import { afterIntro } from './introSignal';
 import { jumpToY, offsetTop, scrollToElement } from './smoothScroll';
 
 /**
@@ -33,10 +34,34 @@ export function onActiveSectionChanged(id: SectionId): void {
   hashTimer = window.setTimeout(() => replaceHash(sectionById(id).hash), 300);
 }
 
-/** On load: jump straight to the section named in the URL hash, if any. */
-export function jumpToInitialHash(): void {
-  const target = sectionForHash(window.location.hash);
-  if (!target || target.id === 'home') return;
-  const el = document.getElementById(target.id);
-  if (el) jumpToY(offsetTop(el));
+declare global {
+  interface Window {
+    /** The URL #hash at load, stashed (and removed from the URL) by index.html's inline script. */
+    __initialHash?: string;
+  }
+}
+
+/** The section named in the URL at load (index.html strips the hash so the browser can't jump). */
+function initialTarget() {
+  const target = sectionForHash(window.__initialHash ?? window.location.hash);
+  return target && target.id !== 'home' ? target : null;
+}
+
+/**
+ * On load: every load starts at the top. With the intro (full motion) the visitor watches it, then
+ * the page smooth-scrolls to the section named in the URL hash. Without it (reduced motion) the page
+ * jumps there at once; call again after a layout change (fonts) to re-apply the jump.
+ */
+export function goToInitialHash({ instant }: { instant: boolean }): void {
+  const target = initialTarget();
+  if (!target) return;
+  const go = () => {
+    const el = document.getElementById(target.id);
+    if (!el) return;
+    if (instant) jumpToY(offsetTop(el));
+    else scrollToElement(el);
+    replaceHash(target.hash);
+  };
+  if (instant) go();
+  else afterIntro(go);
 }

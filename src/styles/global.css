@@ -146,6 +146,12 @@
     cursor: text !important;
   }
 
+  /* Cursor ink: no text selection while a drawing stroke is held. */
+  html[data-inking],
+  html[data-inking] * {
+    user-select: none !important;
+  }
+
   dialog::backdrop {
     background: rgb(5 10 22 / 0.82);
     backdrop-filter: blur(6px);

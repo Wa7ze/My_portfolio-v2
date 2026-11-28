@@ -3,7 +3,15 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Mazen Matran | Portfolio</title>
+    <title>Mazen's Life of a Request</title>
+    <script>
+      // Every load / refresh starts at the top and replays the intro (a #hash is visited after it).
+      if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+      window.__initialHash = location.hash;
+      // Drop the hash so the browser never jumps to it; the app scrolls there after the intro.
+      if (location.hash) history.replaceState(history.state, '', location.pathname + location.search);
+      window.scrollTo(0, 0);
+    </script>
     <meta
       name="description"
       content="Mazen Matran | Software Engineer building with Flutter, Python, and AI."
@@ -15,6 +23,7 @@
     <meta property="og:title" content="Mazen Matran | Software Engineer" />
     <meta property="og:description" content="Building innovative solutions with Flutter, Python, and AI." />
     <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Mazen's Life of a Request" />
     <meta property="og:url" content="https://mazenportfolio.netlify.app/" />
     <meta property="og:image" content="https://mazenportfolio.netlify.app/og-image.png" />
     <meta property="og:image:width" content="1200" />
@@ -27,10 +36,11 @@
 
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black" />
-    <meta name="apple-mobile-web-app-title" content="Mazen Matran" />
-    <link rel="apple-touch-icon" href="/icons/Icon-192.png" />
+    <meta name="apple-mobile-web-app-title" content="Mazen's Life of a Request" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon.png" />
+    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png" />
     <link rel="manifest" href="/manifest.json" />
     <!-- Preload the Latin display/mono fonts (same files the @fontsource CSS uses) to avoid a late swap. -->
     <link

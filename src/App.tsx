@@ -19,7 +19,8 @@ import { Projects } from './components/sections/Projects';
 import { Skills } from './components/sections/Skills';
 import { LightboxProvider } from './components/ui/Lightbox';
 import { ScrollTrigger } from './lib/gsap';
-import { jumpToInitialHash, onActiveSectionChanged } from './lib/navigation';
+import { prefersReducedMotion } from './lib/motion';
+import { goToInitialHash, onActiveSectionChanged } from './lib/navigation';
 import { initSmoothScroll } from './lib/smoothScroll';
 import { EffectsProvider } from './state/effects';
 import { LocaleProvider } from './state/locale';
@@ -107,20 +108,23 @@ function useStartup() {
       }
     });
 
+    // Every load starts at the top (index.html: scrollRestoration = 'manual'). A #section in the URL
+    // is visited after the intro (smooth), or at once under reduced motion (no intro).
+    const instant = prefersReducedMotion();
     const raf = requestAnimationFrame(() => {
-      jumpToInitialHash();
+      goToInitialHash({ instant });
       ScrollTrigger.refresh();
       refreshScrollStore();
       window.bootDone?.();
     });
     // Web fonts change layout height: once they are in, re-measure and, unless the visitor has
-    // already scrolled, re-apply the initial #hash jump (the target may have moved).
+    // already scrolled, re-apply an instant initial #hash jump (the target may have moved).
     let userScrolled = false;
     const markScrolled = () => (userScrolled = true);
     const inputs = ['wheel', 'touchmove', 'keydown', 'pointerdown'] as const;
     inputs.forEach((ev) => window.addEventListener(ev, markScrolled, { once: true, passive: true }));
     void document.fonts?.ready.then(() => {
-      if (!userScrolled) jumpToInitialHash();
+      if (!userScrolled && instant) goToInitialHash({ instant });
       ScrollTrigger.refresh();
       refreshScrollStore();
     });

@@ -194,6 +194,8 @@ for (const locale of ['en', 'ar']) {
   for (const f of [
     'cv.pdf',
     'favicon.png',
+    'favicon-16.png',
+    'apple-touch-icon.png',
     'favicon.svg',
     'manifest.json',
     'robots.txt',
@@ -707,7 +709,7 @@ for (const locale of ['en', 'ar']) {
 
   const html = await (await ctx.request.get(BASE)).text();
   const meta = [
-    ['<title>', '<title>Mazen Matran | Portfolio</title>'],
+    ['<title>', "<title>Mazen's Life of a Request</title>"],
     ['description', 'content="Mazen Matran | Software Engineer building with Flutter, Python, and AI."'],
     ['og:title', 'property="og:title" content="Mazen Matran | Software Engineer"'],
     [
@@ -723,8 +725,8 @@ for (const locale of ['en', 'ar']) {
     ['viewport', 'content="width=device-width, initial-scale=1"'],
     ['mobile-web-app-capable', 'name="mobile-web-app-capable" content="yes"'],
     ['apple status bar', 'name="apple-mobile-web-app-status-bar-style" content="black"'],
-    ['apple-touch-icon', 'rel="apple-touch-icon" href="/icons/Icon-192.png"'],
-    ['favicon', 'rel="icon" type="image/png" href="/favicon.png"'],
+    ['apple-touch-icon', 'rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png"'],
+    ['favicon', 'rel="icon" type="image/png" sizes="32x32" href="/favicon.png"'],
     ['manifest link', 'rel="manifest" href="/manifest.json"'],
     ['noscript text', 'Mazen Matran | Software Engineer. This site requires JavaScript to run.'],
     ['crawler summary', '<h1>Mazen Matran</h1>'],

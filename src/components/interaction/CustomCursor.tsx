@@ -1,14 +1,39 @@
 import { useEffect, useRef } from 'react';
+import { gsap } from '../../lib/gsap';
 import { prefersReducedMotion } from '../../lib/motion';
+import { currentStoryTheme } from '../../story/useStoryProgress';
+import type { Theme } from '../../story/config';
+import { Ink, isEmptyAt, renderInk } from './ink';
 
 const INTERACTIVE = 'a, button, [role="button"], summary, label, [data-interactive]';
 const CYAN = '61 224 255'; // --color-cyan as RGB channels for canvas strokes
 
+/** Ink colour per scene theme (theme tokens; the crimson S4 theme uses the brighter SHIP red). */
+function themeColors(): Record<Theme, string> {
+  const css = getComputedStyle(document.documentElement);
+  const v = (name: string) => css.getPropertyValue(name).trim() || '#3de0ff';
+  return {
+    blue: v('--color-theme-blue'),
+    green: v('--color-theme-green'),
+    orange: v('--color-theme-orange'),
+    purple: v('--color-theme-purple'),
+    red: v('--color-story-ship'),
+    yellow: v('--color-theme-yellow'),
+  };
+}
+
 /**
- * Desktop-mouse-only cursor (legacy lib/widgets/custom_cursor.dart): a glowing cyan node that
- * follows the pointer, a fading trail of its last 10 positions, and a ring over interactive
- * elements (shrinks while pressed). Enabled after the first mouse move; disabled for the rest of
- * the session on the first touch/pen event; never enabled under reduced motion.
+ * Desktop-mouse-only cursor (legacy lib/widgets/custom_cursor.dart) + cursor ink, on ONE
+ * screen-fixed canvas (pointer-events: none, never blocks a click):
+ *  - a glowing cyan node that follows the pointer, and a ring over interactive elements (shrinks
+ *    while pressed);
+ *  - MOVING: the pointer leaves a glowing trail (each point 0.5s, then a 0.3s fade);
+ *  - DRAWING: press and drag on EMPTY space (not a control, not text) to draw (each point 1.5s, then
+ *    a 0.5s fade); the trail is off while any drawing is visible.
+ * Ink is stored in PAGE coordinates and drawn at (page − scroll) every frame, so drawings scroll
+ * with the content. Rendering runs on gsap.ticker (after Lenis has moved the page, same frame) and
+ * only while there is something to draw. Enabled after the first mouse move; disabled for the rest
+ * of the session on the first touch/pen event; never enabled under reduced motion.
  */
 export function CustomCursor() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -20,108 +45,164 @@ export function CustomCursor() {
     if (!ctx) return;
 
     const html = document.documentElement;
-    const trail: { x: number; y: number }[] = [];
+    const ink = new Ink();
+    let colors: Record<Theme, string> | null = null;
+    const color = () => (colors ??= themeColors())[currentStoryTheme()];
     let pos: { x: number; y: number } | null = null;
     let hovering = false;
     let pressed = false;
     let enabled = false;
     let disabled = false;
-    let raf = 0;
+    let running = false;
+    let dirty = false;
+    let vw = window.innerWidth;
+    let vh = window.innerHeight;
 
     const resize = () => {
-      const dpr = window.devicePixelRatio || 1;
-      canvas.width = window.innerWidth * dpr;
-      canvas.height = window.innerHeight * dpr;
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      vw = window.innerWidth;
+      vh = window.innerHeight;
+      canvas.width = vw * dpr;
+      canvas.height = vh * dpr;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      wake();
     };
 
     const draw = () => {
-      raf = 0;
-      ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
-      if (!pos || disabled) return;
-      ctx.lineCap = 'round';
-      for (let i = 0; i < trail.length - 1; i++) {
-        const a = trail[i];
-        const b = trail[i + 1];
-        if (!a || !b) continue;
-        const f = i / trail.length;
-        ctx.strokeStyle = `rgb(${CYAN} / ${0.4 * f})`;
-        ctx.lineWidth = 0.5 + 1.5 * f;
-        ctx.beginPath();
-        ctx.moveTo(a.x, a.y);
-        ctx.lineTo(b.x, b.y);
-        ctx.stroke();
+      const now = performance.now();
+      const alive = ink.prune(now);
+      ctx.clearRect(0, 0, vw, vh);
+      if (!disabled) {
+        if (alive) renderInk(ctx, ink.strokes, now, window.scrollX, window.scrollY, vw, vh);
+        if (pos) drawNode(pos);
       }
+      // Stop when idle: nothing alive and nothing changed since the last frame.
+      if (!alive && !dirty) stop();
+      dirty = false;
+    };
+
+    const drawNode = (p: { x: number; y: number }) => {
       if (hovering) {
         ctx.strokeStyle = `rgb(${CYAN})`;
         ctx.lineWidth = 1.5;
         ctx.beginPath();
-        ctx.arc(pos.x, pos.y, pressed ? 20 : 28, 0, Math.PI * 2);
+        ctx.arc(p.x, p.y, pressed ? 20 : 28, 0, Math.PI * 2);
         ctx.stroke();
       }
-      const glow = ctx.createRadialGradient(pos.x, pos.y, 0, pos.x, pos.y, 12);
+      const glow = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, 12);
       glow.addColorStop(0, `rgb(${CYAN} / 0.45)`);
       glow.addColorStop(1, `rgb(${CYAN} / 0)`);
       ctx.fillStyle = glow;
       ctx.beginPath();
-      ctx.arc(pos.x, pos.y, 12, 0, Math.PI * 2);
+      ctx.arc(p.x, p.y, 12, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = `rgb(${CYAN})`;
       ctx.beginPath();
-      ctx.arc(pos.x, pos.y, 4, 0, Math.PI * 2);
+      ctx.arc(p.x, p.y, 4, 0, Math.PI * 2);
       ctx.fill();
     };
-    const schedule = () => {
-      if (!raf) raf = requestAnimationFrame(draw);
+
+    function wake() {
+      dirty = true;
+      if (running) return;
+      running = true;
+      gsap.ticker.add(draw);
+    }
+    function stop() {
+      if (!running) return;
+      running = false;
+      gsap.ticker.remove(draw);
+    }
+
+    const disable = () => {
+      disabled = true;
+      html.classList.remove('custom-cursor');
+      endDrawing();
+      wake();
     };
 
+    const page = (x: number, y: number) => ({ x: x + window.scrollX, y: y + window.scrollY });
+
     const onMove = (e: PointerEvent) => {
-      if (e.pointerType !== 'mouse') {
-        disabled = true;
-        html.classList.remove('custom-cursor');
-        schedule();
-        return;
-      }
+      if (e.pointerType !== 'mouse') return disable();
       if (disabled) return;
       if (!enabled) {
         enabled = true;
         html.classList.add('custom-cursor');
       }
       pos = { x: e.clientX, y: e.clientY };
-      trail.push(pos);
-      if (trail.length > 10) trail.shift();
       hovering = !!(e.target as Element | null)?.closest(INTERACTIVE);
-      schedule();
+      const p = page(e.clientX, e.clientY);
+      const now = performance.now();
+      if (ink.isDrawing()) ink.addDraw(p.x, p.y, now);
+      else ink.addTrail(p.x, p.y, now, color());
+      wake();
     };
+
+    const endDrawing = () => {
+      ink.endDraw();
+      delete html.dataset.inking;
+    };
+
     const onDown = (e: PointerEvent) => {
+      if (e.pointerType !== 'mouse') return disable();
       onMove(e);
       pressed = true;
-      schedule();
+      if (e.button === 0 && e.isPrimary && isEmptyAt(e.target, e.clientX, e.clientY)) {
+        // Drawing: no text selection, no native drag. (Clicks and the empty-click ping still fire.)
+        e.preventDefault();
+        html.dataset.inking = '';
+        ink.endTrail();
+        const p = page(e.clientX, e.clientY);
+        ink.beginDraw(p.x, p.y, performance.now(), color());
+      }
+      wake();
     };
     const onUp = () => {
       pressed = false;
-      schedule();
+      endDrawing();
+      wake();
     };
     const onLeave = () => {
       pos = null;
-      trail.length = 0;
-      schedule();
+      ink.endTrail();
+      wake();
+    };
+    // Scrolling while a stroke is held keeps the line going: the pointer is fixed on screen, but
+    // its PAGE position moves with the scroll.
+    const onScroll = () => {
+      if (!ink.isDrawing() || !pos) return;
+      const p = page(pos.x, pos.y);
+      ink.addDraw(p.x, p.y, performance.now());
+      wake();
+    };
+    const blockSelect = (e: Event) => {
+      if (ink.isDrawing()) e.preventDefault();
     };
 
     resize();
     window.addEventListener('resize', resize);
     window.addEventListener('pointermove', onMove, { passive: true });
-    window.addEventListener('pointerdown', onDown, { passive: true });
+    window.addEventListener('pointerdown', onDown);
     window.addEventListener('pointerup', onUp, { passive: true });
-    document.documentElement.addEventListener('pointerleave', onLeave);
+    window.addEventListener('pointercancel', onUp, { passive: true });
+    window.addEventListener('scroll', onScroll, { passive: true });
+    document.addEventListener('selectstart', blockSelect);
+    document.addEventListener('dragstart', blockSelect);
+    html.addEventListener('pointerleave', onLeave);
     return () => {
-      cancelAnimationFrame(raf);
+      stop();
       html.classList.remove('custom-cursor');
+      delete html.dataset.inking;
       window.removeEventListener('resize', resize);
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerdown', onDown);
       window.removeEventListener('pointerup', onUp);
-      document.documentElement.removeEventListener('pointerleave', onLeave);
+      window.removeEventListener('pointercancel', onUp);
+      window.removeEventListener('scroll', onScroll);
+      document.removeEventListener('selectstart', blockSelect);
+      document.removeEventListener('dragstart', blockSelect);
+      html.removeEventListener('pointerleave', onLeave);
     };
   }, []);
 

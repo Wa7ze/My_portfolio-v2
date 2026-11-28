@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { site } from '../content/site';
 import { ui, type UiStrings } from '../content/strings';
 import type { Locale } from '../content/types';
 
@@ -22,6 +23,7 @@ export function LocaleProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     document.documentElement.lang = locale;
     document.documentElement.dir = dir;
+    document.title = locale === 'ar' ? site.titleAr : site.title;
   }, [locale, dir]);
 
   const setLocale = useCallback((next: Locale) => setLocaleState(next), []);

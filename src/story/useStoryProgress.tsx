@@ -1,6 +1,7 @@
 import { createContext, useContext, useLayoutEffect, useState, type ReactNode } from 'react';
 import { gsap, ScrollTrigger } from '../lib/gsap';
-import { debugTuning } from './config';
+import { debugTuning, type Theme } from './config';
+import { signalIntroDone } from '../lib/introSignal';
 import { afterBoot, createIntro, shouldPlayIntro } from './intro';
 import { buildJourney, journeyIdle } from './journey';
 import { attachFrame, computeFrame, safeRange } from './layout';
@@ -22,6 +23,16 @@ export interface StoryContextValue {
 }
 
 const StoryContext = createContext<StoryContextValue | null>(null);
+
+/** The live master timeline (outside React: the cursor ink reads the current theme every stroke). */
+let liveTimeline: gsap.core.Timeline | null = null;
+
+/** Theme of the scene at the current story progress (blue before the story is built). */
+export function currentStoryTheme(): Theme {
+  const p = liveTimeline?.progress() ?? 0;
+  const scene = scenes.find((s) => p >= s.range[0] && p < s.range[1]) ?? scenes[scenes.length - 1];
+  return (liveTimeline && scene?.theme) || 'blue';
+}
 
 export const isDebug = () => new URLSearchParams(window.location.search).has('debug');
 
@@ -91,6 +102,7 @@ export function StoryProvider({ children }: { children: ReactNode }) {
               invalidateOnRefresh: false,
             });
           let trigger = makeTrigger();
+          liveTimeline = timeline;
           // Land on the current scroll position immediately on (re)build: no catch-up animation.
           timeline.progress(trigger.progress);
 
@@ -108,6 +120,8 @@ export function StoryProvider({ children }: { children: ReactNode }) {
           let cancelBoot: (() => void) | undefined;
           const intro = !reduced && introAllowed && shouldPlayIntro() ? createIntro() : null;
           introAllowed = false;
+          // No intro this time (reduced motion, rebuild, already scrolled): nothing to wait for.
+          if (!intro) signalIntroDone();
           if (intro) {
             cancelBoot = afterBoot(() => {
               // The visitor may have scrolled or deep-linked while the boot loader was up.
@@ -140,6 +154,7 @@ export function StoryProvider({ children }: { children: ReactNode }) {
             stopIdle();
             stopArms();
             clearArms();
+            if (liveTimeline === timeline) liveTimeline = null;
             setValue(null);
           };
         },
