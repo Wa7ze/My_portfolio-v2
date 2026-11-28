@@ -3,7 +3,8 @@
  * z-index layers are defined. Tailwind v4 turns every token here into utilities
  * (bg-navy-900, text-amber, z-nav, …). Components must use these, never raw hex values.
  */
-@theme {
+/* `static`: every token is emitted as a CSS variable (the story SVG reads some via var()). */
+@theme static {
   /* Reset Tailwind's default palette so only our tokens exist (no plain greys, no pure black). */
   --color-*: initial;
 
@@ -28,6 +29,34 @@
   /* Status (used by protocol badges and toasts) */
   --color-ok: #5ef0a8;
   --color-err: #ff7a85;
+
+  /* Story illustration (background scenes, src/story). Bluish/warm tones only: no plain grey. */
+  --color-story-shirt: #3d5f94;
+  --color-story-trousers: #243a63;
+  --color-story-tie: #ff5468;
+  --color-story-skin: #f2b38b;
+  --color-story-tee: #2f8f9d;
+  --color-story-shorts: #2c4f86;
+  --color-story-ops: #5a56b0;
+  /* Pass 5 clothing: black on black (dev at the desk), the meeting suit, heart shorts, jeans, shoes. */
+  --color-story-black: #1a1d27;
+  --color-story-charcoal: #2b303d;
+  --color-story-charcoal-hi: #3a4152;
+  --color-story-suit: #2a3552;
+  --color-story-suit-hi: #3a4870;
+  --color-story-shirt-white: #e6ecf6;
+  --color-story-heart-red: #d42a45;
+  --color-story-heart-pink: #ff9db0;
+  --color-story-jeans: #2d4a7a;
+  --color-story-jeans-hi: #6f8fc4;
+  --color-story-leather: #4a2e2a;
+  --color-story-sole-light: #dfe6f2;
+  --color-story-skin-hi: #ffd2b0;
+  --color-story-shadow: #0b1426;
+  --color-story-desk: #2b4675;
+  --color-story-ship: #ff3d55;
+  --color-story-ship-deep: #8e1023;
+  --color-story-gold: #ffcf5c;
 
   /* Story scene themes (STORY.md "Scene color themes"), in order. Section 4's scene red is a deep
      crimson so the SHIP word stays the brightest red on screen. */

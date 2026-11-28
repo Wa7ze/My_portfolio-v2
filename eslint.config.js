@@ -24,6 +24,8 @@ export default tseslint.config(
       'src/state/**',
       'src/story/useStoryProgress.tsx',
       'src/story/scenes/**',
+      'src/story/{parts,pak}/**',
+      'src/story/journey.tsx',
       'src/components/ui/{Lightbox,NetButton}.tsx',
       'src/{main,notFound}.tsx',
     ],

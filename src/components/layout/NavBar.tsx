@@ -60,7 +60,7 @@ export function NavBar() {
   );
 
   return (
-    <header className="fixed inset-x-0 top-0 z-nav">
+    <header data-intro-hide className="fixed inset-x-0 top-0 z-nav">
       <div className="border-b border-line bg-navy-950/70 px-5 backdrop-blur-[var(--blur-nav)] sm:px-8">
         <div className="mx-auto flex h-16 max-w-content items-center gap-6 lg:max-w-none">
           <a

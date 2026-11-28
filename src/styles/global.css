@@ -239,3 +239,21 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* ---------- Story intro (src/story/intro.ts): content waits for the bulb + zoom, then fades in ----------
+ * Set by JS only (never under reduced motion), so no-JS visitors always see the content. */
+html[data-intro] [data-intro-hide] {
+  transition:
+    opacity 700ms var(--ease-out-cubic),
+    transform 700ms var(--ease-out-cubic);
+}
+html[data-intro='playing'] [data-intro-hide] {
+  opacity: 0;
+  transform: translateY(24px);
+}
+
+/* Debug only (?debug → "hide content"): look at the story without the panels on top. */
+html[data-story-only] [data-intro-hide] {
+  opacity: 0 !important;
+  pointer-events: none;
+}

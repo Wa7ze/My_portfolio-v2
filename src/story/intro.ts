@@ -1,0 +1,150 @@
+import { gsap } from '../lib/gsap';
+import { getLenis } from '../lib/smoothScroll';
+import { armStateOf } from './lib/armSolver';
+import { handInit, handTo } from './parts/rig';
+import { CLIENT_BULB } from './parts/rooms';
+import { CLIENT_RIG } from './scenes/s0-idea';
+import { STAGE_IDS } from './world';
+
+/**
+ * Section 0, part A: the on-load intro (time-based, ~3s; STORY.md).
+ *   dark screen → the bulb flickers off/on, then lights up and its amber glow blooms →
+ *   the camera zooms out from the bulb, revealing the client at the desk → site content fades in.
+ * Arms (subtle): one hand on the chin, thinking, the other on the desk; as the bulb lights, the chin
+ * hand lifts a little with the index finger slightly raised (a small "aha"), then settles on the desk.
+ * Scroll is locked with lenis.stop() while it plays; any scroll attempt skips to the end.
+ * The markup's default state IS the final frame, so skipping or never playing is always safe.
+ */
+const BULB = `${CLIENT_BULB.x} ${CLIENT_BULB.y}`;
+const SCROLL_KEYS = new Set([' ', 'ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End']);
+
+export interface Intro {
+  /** Starts the intro once the boot loader is gone. */
+  start: () => void;
+  /** Jumps to the final frame and releases scroll (idempotent). */
+  skip: () => void;
+  kill: () => void;
+}
+
+/**
+ * Whether the intro should play: not on a deep link (#section: the page jumps there instead) and not
+ * when the browser restored a scrolled position.
+ */
+export function shouldPlayIntro(): boolean {
+  return !window.location.hash && window.scrollY < 2;
+}
+
+export function createIntro(): Intro {
+  const root = document.documentElement;
+  const zoom = `#${STAGE_IDS.introZoom}`;
+  const dark = `#${STAGE_IDS.introDark}`;
+  const lit = '#s0-bulb-lit';
+  const glow = '#s0-bulb-glow';
+  const halo = '#s0-bulb-halo';
+
+  // Initial frame: dark, zoomed in on an unlit bulb (the thinking client just below it), content hidden.
+  root.dataset.intro = 'playing';
+  gsap.set(zoom, { scale: 2.4, svgOrigin: BULB });
+  gsap.set(dark, { opacity: 0.94 });
+  gsap.set([lit, glow, halo], { opacity: 0 });
+  gsap.set(halo, { scale: 0.3, svgOrigin: BULB });
+  // Thinking: one hand on the chin, the other on the desk (the arm solver keeps them in contact).
+  const hand = armStateOf(CLIENT_RIG, 'N');
+  if (hand) Object.assign(hand, { from: 'chin', to: 'chin', t: 1, lift: 0 });
+  handInit(CLIENT_RIG, 'N', 'rest');
+
+  let finished = false;
+  const finish = () => {
+    if (finished) return;
+    finished = true;
+    root.dataset.intro = 'done';
+    getLenis()?.start();
+    removeListeners();
+    // Drop the attribute once the content transition is over (no lingering transitions).
+    window.setTimeout(() => delete root.dataset.intro, 900);
+  };
+
+  const tl = gsap.timeline({ paused: true, onComplete: finish });
+  // Flicker: on, off, on, off… each flash dimly reveals the client thinking, hand on the chin.
+  tl.to(lit, { opacity: 0.9, duration: 0.05 }, 0.35)
+    .to(dark, { opacity: 0.55, duration: 0.05 }, 0.35)
+    .to(lit, { opacity: 0, duration: 0.05 }, 0.45)
+    .to(dark, { opacity: 0.9, duration: 0.08 }, 0.45)
+    .to(lit, { opacity: 0.6, duration: 0.04 }, 0.62)
+    .to(dark, { opacity: 0.62, duration: 0.04 }, 0.62)
+    .to(lit, { opacity: 0.1, duration: 0.06 }, 0.72)
+    .to(dark, { opacity: 0.85, duration: 0.08 }, 0.72)
+    // …then lights up gradually and the glow blooms outward.
+    .to(lit, { opacity: 1, duration: 0.6, ease: 'power2.in' }, 0.9)
+    .to(dark, { opacity: 0.45, duration: 0.5, ease: 'power2.out' }, 0.95)
+    .to(glow, { opacity: 1, duration: 0.7, ease: 'power2.out' }, 1.1)
+    .to(halo, { opacity: 1, scale: 1, duration: 1.2, ease: 'power2.out' }, 1.15);
+  // A small "aha": the chin hand lifts a few centimetres, index finger slightly raised, then settles
+  // onto the desk (its final pose IS the scrubbed timeline's start: skipping lands exactly on it).
+  if (hand) {
+    tl.set(hand, { from: 'chin', to: 'aha', t: 0, lift: 0 }, 1.15);
+    tl.to(hand, { t: 1, duration: 0.55, ease: 'sine.inOut' }, 1.15);
+    tl.set(hand, { from: 'aha', to: 'desk', t: 0, lift: 8 }, 2.0);
+    tl.to(hand, { t: 1, duration: 0.7, ease: 'sine.inOut' }, 2.0);
+  }
+  handTo(tl, CLIENT_RIG, 'N', 'point', 1.3);
+  handTo(tl, CLIENT_RIG, 'N', 'rest', 2.25);
+  tl
+    // Camera zooms out: the bulb floats above the client's head.
+    .to(dark, { opacity: 0, duration: 1, ease: 'power2.out' }, 1.35)
+    .to(zoom, { scale: 1, duration: 1.6, ease: 'power3.inOut' }, 1.35)
+    // Content fades/slides in as the zoom finishes (CSS transition on [data-intro-hide]).
+    .call(() => void (root.dataset.intro = 'done'), [], 2.55)
+    .to({}, { duration: 0.45 }, 2.55);
+
+  const onWheel = () => skip();
+  const onKey = (e: KeyboardEvent) => {
+    if (SCROLL_KEYS.has(e.key)) skip();
+  };
+  const removeListeners = () => {
+    window.removeEventListener('wheel', onWheel);
+    window.removeEventListener('touchmove', onWheel);
+    window.removeEventListener('keydown', onKey);
+  };
+
+  function skip() {
+    tl.progress(1);
+    finish();
+  }
+
+  return {
+    start() {
+      getLenis()?.stop();
+      window.addEventListener('wheel', onWheel, { passive: true });
+      window.addEventListener('touchmove', onWheel, { passive: true });
+      window.addEventListener('keydown', onKey);
+      tl.play(0);
+    },
+    skip,
+    kill() {
+      removeListeners();
+      tl.kill();
+      if (!finished) {
+        finished = true;
+        delete root.dataset.intro;
+        getLenis()?.start();
+      }
+    },
+  };
+}
+
+/** Resolves once the boot loader (#boot in index.html) has been removed. */
+export function afterBoot(cb: () => void): () => void {
+  if (!document.getElementById('boot')) {
+    const id = requestAnimationFrame(cb);
+    return () => cancelAnimationFrame(id);
+  }
+  const mo = new MutationObserver(() => {
+    if (!document.getElementById('boot')) {
+      mo.disconnect();
+      cb();
+    }
+  });
+  mo.observe(document.body, { childList: true });
+  return () => mo.disconnect();
+}

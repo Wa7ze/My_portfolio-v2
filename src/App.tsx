@@ -60,7 +60,7 @@ function Site() {
       <StoryStage />
       <SkipLink />
       <NavBar />
-      <div className="relative z-content">
+      <div data-intro-hide className="relative z-content">
         <main id="main" tabIndex={-1} className="outline-none">
           <Hero />
           <StorySpacer />
