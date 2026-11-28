@@ -21,7 +21,8 @@ import type { StoryScene } from './types';
 
 /**
  * Section 2, "Development" (0.28–0.44), theme ORANGE.
- * A desk with 2 monitors and a white PC case on the desk. The developer (t-shirt, shorts) waits
+ * A desk with a main monitor (code editor) and a smaller, angled secondary one (terminal), a big white
+ * glass-panel PC tower, an RGB mechanical keyboard and a gaming mouse. The developer (t-shirt, shorts) waits
  * relaxed; when the head lands, one hand goes to the keyboard (small, occasional finger taps) and the
  * other to the side of the head, scratching with a slow, small back-and-forth of the fingers (the
  * elbow stays still). Then the head moves on along the line and the hands go back to the thighs.
@@ -44,8 +45,9 @@ export const s2Development: StoryScene = {
         prefix={ID}
         theme="orange"
         pose={DEV_BODY}
-        left={<EditorScreen />}
-        right={<TerminalScreen cursorId={`${ID}-cursor`} />}
+        main={<EditorScreen caretId={`${ID}-caret`} />}
+        side={<TerminalScreen cursorId={`${ID}-cursor`} />}
+        mainLight="cyan"
       />
     ),
     Near: () => <DevRoomNear prefix={ID} pose={DEV_BODY} />,

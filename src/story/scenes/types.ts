@@ -47,6 +47,8 @@ export interface StoryScene {
    */
   layers: { Bg?: FC; Mid: FC; Near?: FC; Fg?: FC; Top?: FC };
   role: Role;
+  /** Role gear worn by the head while docked here (S3: an over-ear headset). */
+  gear?: 'headset';
   /** Head point where the head stops on arrival (local). */
   dock: HeadPoint;
   /** All head points of this scene on the line, in travel order (default: just `dock`). */

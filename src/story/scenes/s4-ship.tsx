@@ -4,6 +4,7 @@ import type { IdleChannel } from '../lib/idle';
 import { mulberry32 } from '../lib/swervePath';
 import { pakIds } from '../pak/PakHead';
 import { Glow, ZipIcon } from '../parts/props';
+import { FinishedProduct } from '../parts/product';
 import { armSet, armTo, headOf, type TargetDef } from '../lib/armSolver';
 import {
   handInit,
@@ -22,7 +23,8 @@ import {
   DEV_FEET,
   DEV_HIP,
   DEV_LEAN,
-  DEV_SCREEN,
+  DEV_MAIN_SCREEN,
+  DEV_SIDE_SCREEN,
   devIdle,
   DevRoomBg,
   DevRoomFg,
@@ -45,7 +47,9 @@ import type { StoryScene } from './types';
  *                          crackle, the room dims slightly.
  *   2 Slam    0.664–0.670  short (≈ 2 wheel steps): small lift, down onto the word with speed lines;
  *                          white flash, letters sink + squish with a jelly ripple S→P, two shockwaves,
- *                          confetti + sparks, camera punch-in + shake, monitors → "SHIPPED".
+ *                          confetti + sparks, camera punch-in + shake; both monitors flip to the
+ *                          FINISHED PRODUCT (parts/product.tsx), a "SHIPPED" check badge pops on the
+ *                          main one and its light brightens.
  *   3 Release 0.670–0.684  letters spring back one by one; a puff; the zip launches (→ 0.858).
  *   4 Relief  0.686–0.735  THE LAST BEAT: relieved face, exhale, then slowly a deep recline (chair tips,
  *                          legs stretch) while both hands rise and settle behind the back of the head.
@@ -172,29 +176,62 @@ const CRACKLE = [
 
 /* ---------------------------------------------------------------- drawing */
 
-function ShippedScreen({ id }: { id: string }) {
-  const { w, h } = DEV_SCREEN;
+type Side = 'l' | 'r';
+const SCREEN: Record<Side, { w: number; h: number }> = { l: DEV_MAIN_SCREEN, r: DEV_SIDE_SCREEN };
+
+/** The finished product, on a dev monitor (the same shared component the client receives in S5). */
+function ShippedScreen({ id, side }: { id: string; side: Side }) {
+  const { w, h } = SCREEN[side];
   return (
     <g id={id}>
-      <rect width={w} height={h} className="fill-navy-900" />
-      <rect width={w} height={h} className="fill-ok" fillOpacity={0.16} />
-      <circle cx={w / 2} cy={h / 2 - 14} r={20} className="fill-ok" />
+      <FinishedProduct w={w} h={h} uid={id} />
+    </g>
+  );
+}
+
+/** "SHIPPED" check badge over the main monitor's screen (an overlay, not part of the product). */
+function ShippedBadge() {
+  const { w } = DEV_MAIN_SCREEN;
+  const cx = w - 40;
+  const cy = 26;
+  return (
+    <g id={`${ID}-badge`} opacity={0}>
+      <rect
+        x={cx - 32}
+        y={cy - 11}
+        width={70}
+        height={22}
+        rx={11}
+        className="fill-navy-950"
+        fillOpacity={0.85}
+      />
+      <rect
+        x={cx - 32}
+        y={cy - 11}
+        width={70}
+        height={22}
+        rx={11}
+        className="stroke-ok"
+        strokeWidth={1.5}
+        fill="none"
+      />
+      <circle cx={cx - 21} cy={cy} r={8} className="fill-ok" />
       <path
-        d={`M${w / 2 - 9} ${h / 2 - 14} L${w / 2 - 2} ${h / 2 - 7} L${w / 2 + 10} ${h / 2 - 21}`}
+        d={`M${cx - 25} ${cy} L${cx - 22} ${cy + 3} L${cx - 17} ${cy - 3}`}
         className="stroke-navy-950"
-        strokeWidth={4}
+        strokeWidth={2.2}
         fill="none"
         strokeLinecap="round"
         strokeLinejoin="round"
       />
-      <g data-unmirror={w / 2}>
+      <g data-unmirror={cx + 9}>
         <text
-          x={w / 2}
-          y={h / 2 + 30}
+          x={cx + 9}
+          y={cy + 3.6}
           textAnchor="middle"
-          fontSize={20}
+          fontSize={10}
           fontWeight={800}
-          letterSpacing={2}
+          letterSpacing={1}
           className="fill-ok font-display"
         >
           SHIPPED
@@ -205,35 +242,38 @@ function ShippedScreen({ id }: { id: string }) {
 }
 
 function BuildScreen() {
-  const { w } = DEV_SCREEN;
+  const { w, h } = DEV_SIDE_SCREEN;
   return (
     <g>
-      <rect x={10} y={12} width={70} height={7} rx={3.5} className="fill-ink" fillOpacity={0.6} />
-      {[0, 1, 2].map((i) => (
+      <rect width={w} height={h} className="fill-navy-950" fillOpacity={0.7} />
+      <rect x={10} y={12} width={70} height={5} rx={2.5} className="fill-ink" fillOpacity={0.6} />
+      {[0, 1, 2, 3].map((i) => (
         <g key={i}>
-          <circle cx={16} cy={36 + i * 18} r={5} className="fill-ok" opacity={0.85} />
+          <circle cx={16} cy={32 + i * 15} r={4} className="fill-ok" opacity={0.85} />
           <rect
-            x={28}
-            y={33 + i * 18}
+            x={26}
+            y={30 + i * 15}
             width={60 + i * 14}
-            height={6}
-            rx={3}
+            height={4}
+            rx={2}
             className="fill-ink"
             fillOpacity={0.35}
           />
         </g>
       ))}
-      <rect x={10} y={92} width={w - 20} height={10} rx={5} className="fill-ok" />
+      <rect x={10} y={h - 18} width={w - 20} height={8} rx={4} className="fill-navy-700" />
+      <rect x={10} y={h - 18} width={(w - 20) * 0.92} height={8} rx={4} className="fill-ok" />
     </g>
   );
 }
 
-/** Monitor content that flips to "SHIPPED" on impact. */
-function Flipper({ side, children }: { side: 'l' | 'r'; children: React.ReactNode }) {
+/** Monitor content that flips to the finished product on impact. */
+function Flipper({ side, children }: { side: Side; children: React.ReactNode }) {
   return (
     <g>
       <g id={`${ID}-scr-${side}`}>{children}</g>
-      <ShippedScreen id={`${ID}-shp-${side}`} />
+      <ShippedScreen id={`${ID}-shp-${side}`} side={side} />
+      {side === 'l' && <ShippedBadge />}
     </g>
   );
 }
@@ -409,11 +449,11 @@ export const s4Ship: StoryScene = {
           prefix={ID}
           theme="red"
           pose={BODIES.dock}
-          left={<Flipper side="l">{<EditorScreen />}</Flipper>}
-          right={<Flipper side="r">{<BuildScreen />}</Flipper>}
+          main={<Flipper side="l">{<EditorScreen />}</Flipper>}
+          side={<Flipper side="r">{<BuildScreen />}</Flipper>}
           monitorTop={MONITOR_TOP}
           deskId={`${ID}-desk`}
-          keyboard={false}
+          keyboardX={1062}
           onDesk={<ShipButton />}
           overlay={<Spotlight />}
         />
@@ -448,7 +488,6 @@ export const s4Ship: StoryScene = {
     const L = LETTERS.map((_, i) => `#${ID}-L${i}`);
     const F = LETTERS.map((_, i) => `#${ID}-F${i}`);
     const zip = `#${ID}-zip`;
-    const { w, h } = DEV_SCREEN;
     setPose(RIG_ID, BODIES.dock);
     registerArms(RIG_ID, DEV_HIP, TARGETS, { N: 'thigh', F: 'thigh' }, DEV_DESK);
     handInit(RIG_ID, 'N', 'rest');
@@ -460,9 +499,12 @@ export const s4Ship: StoryScene = {
     gsap.set([`#${ID}-ship-glow`, `#${ID}-heart`], { svgOrigin: `${SHIP.cx} ${SHIP.baseline - 20}` });
     gsap.set(PUNCH, { svgOrigin: `${IMPACT.x} ${IMPACT.y}` });
     gsap.set(`#${ID}-chair`, { svgOrigin: `${DEV_HIP.x} ${FLOOR_Y - 10}` });
-    gsap.set([`#${ID}-scr-l`, `#${ID}-scr-r`, `#${ID}-shp-l`, `#${ID}-shp-r`], {
-      svgOrigin: `${w / 2} ${h / 2}`,
-    });
+    (['l', 'r'] as const).forEach((sd) =>
+      gsap.set([`#${ID}-scr-${sd}`, `#${ID}-shp-${sd}`], {
+        svgOrigin: `${SCREEN[sd].w / 2} ${SCREEN[sd].h / 2}`,
+      }),
+    );
+    gsap.set(`#${ID}-badge`, { svgOrigin: `${DEV_MAIN_SCREEN.w - 40} 26`, scale: 0.3 });
     gsap.set([`#${ID}-shp-l`, `#${ID}-shp-r`], { scaleX: 0 });
     [0, 1, 2].forEach((i) =>
       gsap.set(`#${ID}-puff-${i}`, { svgOrigin: `${IMPACT.x + (i - 1) * 26} ${IMPACT.y - 16}`, scale: 0.2 }),
@@ -480,6 +522,8 @@ export const s4Ship: StoryScene = {
       handTo(tl, RIG_ID, 'F', 'interlace', t);
       tl.set([`#${ID}-scr-l`, `#${ID}-scr-r`], { scaleX: 0 }, t);
       tl.set([`#${ID}-shp-l`, `#${ID}-shp-r`], { scaleX: 1 }, t);
+      tl.set(`#${ID}-badge`, { opacity: 1, scale: 1 }, t);
+      tl.set(`#${ID}-mon-l-light`, { opacity: 1 }, t);
       slideHead('dock', 'relief', t, 0, 'none');
       tl.set(pak.eyes, { opacity: 0 }, t);
       tl.set([pak.relieved, pak.smile], { opacity: 1 }, t);
@@ -576,13 +620,17 @@ export const s4Ship: StoryScene = {
     [8, -7, 5, -3, 1, 0].forEach((x, i) => {
       tl.to(`#${ID}-desk`, { x, duration: 0.0004, ease: 'sine.inOut' }, hit + i * 0.0004);
     });
-    // Both monitors flip to "SHIPPED".
+    // Both monitors flip to the finished product.
     tl.to([`#${ID}-scr-l`, `#${ID}-scr-r`], { scaleX: 0, duration: 0.0007, ease: 'power2.in' }, hit + 0.0006);
     tl.to(
       [`#${ID}-shp-l`, `#${ID}-shp-r`],
       { scaleX: 1, duration: 0.0012, ease: 'back.out(2)' },
       hit + 0.0013,
     );
+    // The main monitor becomes the focus: its light brightens, the SHIPPED badge pops on.
+    tl.to(`#${ID}-mon-l-light`, { opacity: 1, duration: 0.004, ease: 'power2.out' }, hit + 0.0013);
+    tl.to(`#${ID}-badge`, { opacity: 1, duration: 0.001 }, hit + 0.003);
+    tl.to(`#${ID}-badge`, { scale: 1, duration: 0.003, ease: 'back.out(3)' }, hit + 0.003);
 
     // 3. Release --------------------------------------------------------------------------------
     const t3 = 0.67;

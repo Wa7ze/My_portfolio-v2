@@ -1,5 +1,6 @@
-import { gsap } from '../../lib/gsap';
-import { fly } from '../lib/flight';
+import { gsap, MotionPathPlugin } from '../../lib/gsap';
+import { GLIDE } from '../lib/glide';
+import { arcCurve, flightRegistry } from '../lib/swervePath';
 import { pakIds } from '../pak/PakHead';
 import { ContactShadow, Glow, ServerRack, Storey } from '../parts/props';
 import { armSet, armTo, registerArm, type TargetDef } from '../lib/armSolver';
@@ -11,8 +12,9 @@ import type { StoryScene } from './types';
 
 /**
  * Section 1, "Received" (0.12–0.28), theme GREEN.
- * A server room: one server with 4 ports (green LEDs). The signal glides from the satellite (on the
- * slab above) into the server; the ports flash. The ops person (plain casual clothes, no accessories;
+ * A server room: one server with 4 ports (green LEDs). The signal leaves the satellite's dish (on the
+ * slab above) and travels along ONE smooth curved arc into the server, emitting radio-wave rings,
+ * with a faint dotted arc appearing just ahead of it and fading behind; the ports flash. The ops person (plain casual clothes, no accessories;
  * standing with a hip shift) holds a laptop on the far forearm. The head arrives along the line and
  * lands; "!" pops and the head nods. Arms (subtle): the other hand types slowly on the laptop; at the
  * "!" it pauses and lifts slightly off the keys, then resumes. Then the head moves on along the line.
@@ -101,22 +103,72 @@ function Laptop() {
   );
 }
 
+/** Rings emitted along the arc (each = 3 concentric wave arcs facing the travel direction). */
+const RINGS = 12;
+/** Dotted-lead windows relative to the pulse (path units): [from, to, mask opacity]. */
+const LEAD: [number, number, number][] = [
+  [-140, 0, 0.5],
+  [0, 200, 1],
+  [200, 320, 0.4],
+];
+
+const waveArc = (r: number) => {
+  const a = (50 * Math.PI) / 180;
+  return `M${r * Math.cos(-a)} ${r * Math.sin(-a)} A${r} ${r} 0 0 1 ${r * Math.cos(a)} ${r * Math.sin(a)}`;
+};
+
 function Signal() {
   return (
-    <g id={`${ID}-signal`} opacity={0}>
-      <Glow cx={0} cy={0} rx={60} color="green" />
-      <circle r={13} className="fill-ok" />
-      <circle r={6} className="fill-ink" />
-      {[22, 32].map((r) => (
+    <g>
+      {/* The dotted arc, shown only through the windows round the pulse (mask). */}
+      <mask id={`${ID}-lead-mask`} maskUnits="userSpaceOnUse" x={-1400} y={-600} width={4700} height={1800}>
+        {LEAD.map(([a, b, op], i) => (
+          <path
+            key={i}
+            id={`${ID}-lead-${i}`}
+            className="stroke-ink"
+            strokeOpacity={op}
+            strokeWidth={18}
+            fill="none"
+            strokeDasharray="0 1"
+            data-window={`${a} ${b}`}
+          />
+        ))}
+      </mask>
+      <g id={`${ID}-lead`} opacity={0}>
         <path
-          key={r}
-          d={`M${-r * 0.7} ${-r * 0.7} A${r} ${r} 0 0 1 ${r * 0.7} ${-r * 0.7}`}
+          id={`${ID}-lead-path`}
+          mask={`url(#${ID}-lead-mask)`}
           className="stroke-ok"
           strokeWidth={3}
-          fill="none"
           strokeLinecap="round"
+          strokeDasharray="0.1 11"
+          fill="none"
         />
+      </g>
+      {Array.from({ length: RINGS }, (_, k) => (
+        <g key={k} id={`${ID}-ring-pos-${k}`}>
+          <g id={`${ID}-ring-${k}`} opacity={0}>
+            {[14, 22, 30].map((r, i) => (
+              <path
+                key={r}
+                d={waveArc(r)}
+                className="stroke-ok"
+                strokeOpacity={1 - i * 0.25}
+                strokeWidth={2.6 - i * 0.5}
+                strokeLinecap="round"
+                fill="none"
+              />
+            ))}
+          </g>
+        </g>
       ))}
+      <g id={`${ID}-signal`} opacity={0}>
+        <Glow cx={0} cy={0} rx={60} color="green" />
+        <circle r={12} className="fill-ok" fillOpacity={0.45} />
+        <circle r={7} className="fill-ok" />
+        <circle r={3.2} className="fill-ink" />
+      </g>
     </g>
   );
 }
@@ -171,10 +223,33 @@ export const s1Received: StoryScene = {
       armSet(tl, RIG_ID, 'N', 'hang', range[1]);
       return;
     }
-    // Signal: satellite → server (0.108–0.170, ≈ 1.9 vh of scroll; no trail).
+    // Signal: satellite dish → server along ONE smooth arc (0.108–0.170, ≈ 1.9 vh of scroll).
     const signal = `#${ID}-signal`;
     const s0 = 0.108;
     const s1 = 0.17;
+    const T = s1 - s0;
+    const curve = arcCurve(SIGNAL_FROM, SIGNAL_TO, {
+      bulge: flightAmp * 0.68,
+      side: -1,
+      min: safe.min,
+      max: safe.max,
+    });
+    flightRegistry.signal = curve.d;
+    const raw = MotionPathPlugin.getRawPath(curve.d);
+    MotionPathPlugin.cacheRawPathMeasurements(raw);
+    const L = curve.total;
+    const glide = gsap.parseEase(GLIDE);
+    // The dotted lead + its mask windows share the arc.
+    document.getElementById(`${ID}-lead-path`)?.setAttribute('d', curve.d);
+    const lead = LEAD.map((w, i) => {
+      const el = document.getElementById(`${ID}-lead-${i}`);
+      el?.setAttribute('d', curve.d);
+      el?.setAttribute('stroke-dasharray', `${w[1] - w[0]} ${L * 3}`);
+      return el;
+    });
+    const setLead = (d: number) =>
+      lead.forEach((el, i) => el?.setAttribute('stroke-dashoffset', String(-(d + (LEAD[i]?.[0] ?? 0)))));
+    setLead(0);
     gsap.set(signal, { x: SIGNAL_FROM.x, y: SIGNAL_FROM.y, svgOrigin: '0 0' });
     tl.fromTo(
       signal,
@@ -182,17 +257,39 @@ export const s1Received: StoryScene = {
       { opacity: 1, scale: 1, duration: 0.004, ease: 'power2.out', immediateRender: false },
       s0,
     );
-    fly(
-      tl,
-      'signal',
+    tl.to(`#${ID}-lead`, { opacity: 0.85, duration: 0.004 }, s0);
+    tl.to(
       signal,
-      SIGNAL_FROM,
-      SIGNAL_TO,
-      23,
-      { ...safe, amplitude: flightAmp, swerves: 3 },
+      {
+        motionPath: { path: curve.d },
+        duration: T,
+        ease: GLIDE,
+        onUpdate(this: gsap.core.Tween) {
+          setLead(this.ratio * L);
+        },
+      },
       s0,
-      s1 - s0,
     );
+    // Radio-wave rings: spawned along the arc at the pulse's position, growing and fading.
+    for (let k = 0; k < RINGS; k++) {
+      const tk = s0 + ((k + 0.4) / RINGS) * T * 0.94;
+      const p = MotionPathPlugin.getPositionOnPath(raw, glide((tk - s0) / T), true) as {
+        x: number;
+        y: number;
+        angle: number;
+      };
+      gsap.set(`#${ID}-ring-pos-${k}`, { x: p.x, y: p.y, rotation: p.angle, svgOrigin: '0 0' });
+      const ring = `#${ID}-ring-${k}`;
+      gsap.set(ring, { svgOrigin: '0 0' });
+      tl.fromTo(
+        ring,
+        { opacity: 0, scale: 0.3 },
+        { opacity: 0.9, scale: 0.55, duration: 0.0015, ease: 'power2.out', immediateRender: false },
+        tk,
+      );
+      tl.to(ring, { opacity: 0, scale: 2.4, duration: 0.0125, ease: 'sine.out' }, tk + 0.0015);
+    }
+    tl.to(`#${ID}-lead`, { opacity: 0, duration: 0.006, ease: 'sine.in' }, s1 - 0.002);
     tl.to(signal, { opacity: 0, scale: 1.8, duration: 0.005, ease: 'power2.out' }, s1);
     flashes.forEach((f, i) => {
       tl.to(f, { opacity: 1, duration: 0.003, ease: 'power2.out' }, s1 + i * 0.0025);

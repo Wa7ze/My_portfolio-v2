@@ -1,38 +1,430 @@
 # STORY_DEV.md: story plumbing and legacy notes
 
-Status: **plumbing only**. No scenes are registered yet. This file collects what exists and what the
-legacy site already established, so the story can be designed next.
+Status: **all six sections built as placeholders, sixth pass** (2026-11-28). Pass 4: PACING (30
+viewport heights of scroll, story spacers, glide speed profile, scrub 1.3), a real arm rig (bone
+chains, 2-bone IK on hand targets, joint limits, contact, desk clearance), Section 4 ending on the
+relief pose. Pass 5: detailed bodies and clothing (`parts/body.tsx`), the fixed arm depth order (near /
+right arm in front of the head via the `near` layer), the dev outfits (black on black at the desk, suit +
+heart shorts in the meeting) and a true thumbs up. Pass 6: the shock races through pre-placed wires
+(S0), the signal travels one smooth arc with radio-wave rings (S1), detailed props (monitors, the white
+glass-panel PC, the RGB keyboard and mouse, the satellite, the headset and desk mic) and the shared
+finished product (S3 wireframe → S4 monitors → S5 client screen). Awaiting review section by section.
 
 > The story **spec** (what to build) is [`STORY.md`](../STORY.md) at the repo root, maintained by Mazen.
-> This file is the **how**: plumbing reference and legacy inputs. Read CLAUDE.md, STORY.md and this file
-> before any story work.
+> This file is the **how**: architecture, scene contract and legacy inputs. Read CLAUDE.md, STORY.md and
+> this file before any story work.
 
-## How the plumbing works
+## Architecture
 
-| Piece           | File                             | Notes                                                                                                                                                                                                                         |
-| --------------- | -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Stage           | `src/story/StoryStage.tsx`       | Fixed, full viewport, `z-story` (behind content), `pointer-events: none`, `aria-hidden`. One `<svg viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">`. Each scene's SVG is rendered inside `<g data-scene="id">`. |
-| Master timeline | `src/story/useStoryProgress.tsx` | One `gsap.timeline` with a normalized duration of **1**, so a timeline position equals page progress. Bound with `ScrollTrigger.create({ trigger: document.body, start: 'top top', end: 'bottom bottom', scrub: true })`.     |
-| Smooth scroll   | `src/lib/smoothScroll.ts`        | Lenis, with `lenis.on('scroll', ScrollTrigger.update)`, driven by `gsap.ticker`, and `lagSmoothing(0)`. Disabled under `prefers-reduced-motion` (native scroll; the timeline still scrubs).                                   |
-| Scenes          | `src/story/scenes/`              | `types.ts` defines the `StoryScene` contract. `index.ts` is the registry (empty). `_template.tsx` is a copyable example.                                                                                                      |
-| Debug           | `src/story/DebugOverlay.tsx`     | Open the site with `?debug`. It shows live progress, ScrollTrigger markers, and a slider that drives scroll, or with "detach" ticked, scrubs `timeline.progress()` directly.                                                  |
+| Piece           | File                                | Notes                                                                                                                                                                          |
+| --------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Stage           | `src/story/StoryStage.tsx`          | Fixed, full viewport, `z-story`, `pointer-events: none`, `aria-hidden`. One `<svg viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">`. Dimmed below 1024px.         |
+| Tuning          | `src/story/config.ts`               | `STORY_SCRUB_SMOOTHING`, `LENIS_LERP`, `STORY_SCROLL_VH`, `THEMES`. `?debug` sliders override (localStorage).                                                                  |
+| Layout frame    | `src/story/layout.ts`               | `#story-frame`: focal box → the story's focal area (right; left in RTL), scaled, mirrored in RTL. `safeRange()` = the visible local x range minus the 4% margins.              |
+| World + camera  | `src/story/world.ts`, `journey.tsx` | Vertical: scene _i_ is a floor at world y = _i_ × 1080. A scrubbed camera pans DOWN between floors while the head travels on the line.                                         |
+| Journey         | `src/story/journey.tsx`             | Builds the ONE `#guide-line` through every head point, the ONE head (`#pak`, always on the line) and the camera.                                                               |
+| Master timeline | `src/story/useStoryProgress.tsx`    | Duration **1** (position = page progress), `ScrollTrigger { …, scrub: STORY_SCRUB_SMOOTHING }`. `gsap.matchMedia()` (full/reduced). Rebuilt when the safe range changes.       |
+| Intro           | `src/story/intro.ts`                | Section 0 part A: time-based, ~3s; the client thinks (hand on chin) in the flicker, then "I've got it!" as the bulb lights. `lenis.stop()` while playing; scrolling skips it.  |
+| Pak             | `src/story/pak/PakHead.tsx`         | Port of `legacy/lib/scene/pak/pak_painter.dart` (head) + glasses, "!", brows, talk, "o" mouth, relieved, happy, smile, a velocity `speed` group.                               |
+| Bodies          | `parts/rig.tsx`, `parts/body.tsx`   | `rig.tsx`: kinematics (torso/legs poses `poseTo`, hand shapes, idle groups). `body.tsx`: the drawing (outfits, cel shading, hands, shoes, folds). `skeleton.ts`: bone lengths. |
+| Arm solver      | `src/story/lib/armSolver.ts`        | Per-frame 2-bone IK with joint limits: the timeline tweens each hand's TARGET state (`armTo`), the solver places shoulder, elbow, wrist. Routes hands round the desk edge.     |
+| Pacing          | `useStorySpacing.ts`, `StorySpacer` | `aria-hidden` gaps between content blocks, sized at runtime so the page scrolls exactly `STORY_SCROLL_VH` (30) viewport heights at every width and locale.                     |
+| Glide           | `src/story/lib/glide.ts`            | `story.glide` ease (trapezoid speed: 22% ramps, constant glide, peak 1.28× the average) for trips, camera and flights.                                                         |
+| Idle driver     | `src/story/lib/idle.ts`             | One ticker: `value = gate(progress) × amp × wave(time)` on dedicated idle groups.                                                                                              |
+| Flights         | `lib/flight.ts`, `lib/wire.ts`      | Zip: `fly()` along `swerveCurve()` with banking. Shock: `routedPath()` wire + `surgeEase()`. Signal: `arcCurve()` (`lib/swervePath.ts`).                                       |
+| Parts           | `src/story/parts/`                  | `Defs`, `props`, `devices` (monitor, PC, keyboard, mouse, mic), `satellite`, `product` (the finished product + wireframe), `rooms` (client S0/S5, dev S2–S4, pose libraries).  |
+| Debug           | `src/story/DebugOverlay.tsx`        | `?debug`: progress, markers, scrub slider, detach, story-only, **scrub + Lenis lerp sliders** (+ reset), scene windows. `window.__story` (journey, flights, frame…).           |
 
-### Adding a scene
+## Pacing (STORY.md "PACING")
 
-1. Copy `scenes/_template.tsx` to `scenes/<name>.tsx`. Prefix all ids/classes with the scene id.
-2. Pick a `range: [start, end]` in page progress (0..1). Use `?debug` and the section positions to choose it.
-3. In `build(tl, [start, end])`, add tweens at `start` with `duration: end - start`, and use `ease: 'none'` for
-   scroll-locked motion.
-4. Register it in `scenes/index.ts`.
-5. Reduced motion: the timeline still scrubs with scroll. If a scene has large or fast motion, check
-   `prefersReducedMotion()` from `src/lib/motion.ts` in `build` and add a calmer variant.
+- **Extra scroll by spacing, not pinning.** `<StorySpacer />` sits between Hero | About | Skills |
+  Projects (+Approach) | Experience | Contact | Footer (6 gaps + 1 before the footer).
+  `useStorySpacing()` measures the content and sets `--story-gap` so that the scrollable length is
+  **exactly 30 viewport heights** (`STORY_SCROLL_VH`), with each gap at least 0.35 vh. A ResizeObserver
+  (content) + resize listener re-measure, then `ScrollTrigger.refresh()`. Measured: 30.0 vh at 1920,
+  1440, 1280 and 375, EN and AR. The gaps are where the story shows through, un-dimmed by panels.
+- At 30 vh, 0.01 progress = 0.3 vh; one 100px wheel step = 0.0031 progress at 1080px high.
+- Per section: S0 3.6 vh, S1 4.8, S2 4.8, S3 5.4, S4 5.4, S5 6.0. Trips: 1.8–3.6 vh. Flights: shock 1.8,
+  signal 1.9, zip 5.6.
+- **Speed profile**: the head's trips, the camera pan and the flights all use `story.glide`
+  (`lib/glide.ts`): a trapezoid speed profile, so nothing rushes mid-way (power2.inOut peaked at 2×
+  the average speed). Worst horizontal move per 100px wheel step: 14% vw at 1920, 19% at 1280
+  (≥ 5 steps to cross the screen), 31% on a 375px phone (≥ 3 steps; phones scroll by flicks).
 
-Rules: content panels sit above the stage, so keep high-contrast detail away from the text column, or
-dim it with the panel blur in mind. Stick to the palette tokens in `src/styles/theme.css`.
+### Smoothed scrub
 
-## Page progress map (approximate, 1280×900 desktop, EN)
+`scrub: STORY_SCRUB_SMOOTHING` (seconds): each scroll input plays a short, eased run of frames toward
+the new position. Lenis smooths the scroll itself (`LENIS_LERP`); the two stack, so they are tuned
+together with `node scripts/shoot-story.mjs … feel` (a real 100px wheel step and a trackpad-like
+swipe, the timeline sampled every frame). Pass 4, in the 1.2–1.5 band the spec asks for:
 
-Use `?debug` to read exact values. The sections in order are: Home → About → Skills → Projects →
+| scrub / lerp           | latency | wheel: time to 90% | wheel: largest step ÷ median | swipe: time to 90% | overshoot |
+| ---------------------- | ------- | ------------------ | ---------------------------- | ------------------ | --------- |
+| 1.2 / 0.10             | 25 ms   | 682 ms             | 2.3                          | 1248 ms            | 0         |
+| **1.3 / 0.10 (final)** | 24 ms   | **710 ms**         | 2.3                          | 1262 ms            | 0         |
+| 1.4 / 0.10             | 29 ms   | 742 ms             | 2.9                          | 1291 ms            | 0         |
+| 1.3 / 0.12             | 28 ms   | 661 ms             | 3.0                          | 1224 ms            | 0         |
+| 1.5 / 0.12             | 24 ms   | 719 ms             | 1.6                          | 1272 ms            | 0         |
+
+All pairs start within 1–2 frames and never overshoot; the evenness column varies run to run. 1.3 / 0.1
+is the middle of the band. The `?debug` sliders still override both (localStorage).
+
+## Layout (STORY.md "Layout")
+
+- **Desktop (≥ 1024px)**: the content column (`story-col`, `global.css`) ends at `--story-split` (58vw);
+  section grids use container queries. The story's focal area is the remaining 40vw (mirrored in RTL).
+- **Focal box**: every scene keeps its main point inside `FOCAL` (local x 580–1340, y 250–840).
+  `layout.ts` maps it onto the focal area with k ≤ 1; m = −1 in RTL. Real text (SHIP, SHIPPED) is
+  counter-flipped via `data-unmirror`.
+- **Travelling** (head, line, shock, signal, zip) uses the whole width and crosses under the content,
+  always inside `safeRange()`: the visible local range minus 4% of the viewport width (+ half the head
+  for the line). Line and flight geometry depend on it, so the story rebuilds when it changes
+  (debounced resize; progress is preserved by ScrollTrigger).
+- **Below 1024px**: content full width, stage dimmed (`--story-opacity: 0.45`), denser panel glass,
+  focal box centred and scaled to the width.
+- **Header brand**: "Life of a Request" / "حياة طلب" (`ui.brand`).
+
+### Layers and draw order
+
+screen-fixed backdrop → `#story-frame` → `#story-intro-zoom` → every scene's **bg** (theme wash + room
+background, parallax 0.6×) → **guide line** (behind the furniture) → every **mid** (1×) → Pak's head →
+every **near** (1×: the characters' near / right arms, in front of the head) → every **fg** (1.2×) →
+intro dark screen → every **top** (bulb, shock, signal, zip, white flash).
+Bg layers fade by camera distance, which also **cross-fades the scene themes** between floors.
+
+### Scene contract (`src/story/scenes/types.ts`)
+
+```ts
+{
+  id, range, theme,                      // theme: blue | green | orange | purple | red | yellow
+  layers: { Bg?, Mid, Near?, Fg?, Top? }, // LOCAL 1920×1080; data-focal main points; Near = near arms
+  role: 'client' | 'ops' | 'dev',        // client ⇒ glasses while docked
+  dock: { x, y, tilt? },                 // head point on the body (headAt(hip, pose)); the line passes through it
+  stops?: [{ key, at }],                 // extra head points on the line, in travel order (S4 neck arc)
+  depart?: string,                       // stop the head leaves from (default 'dock')
+  head: { arrive?, depart? },            // ABSOLUTE progress: head at rest on this body / leaves it
+  build(tl, range, { reduced, origin, safe, flightAmp, slideHead }),
+  idle?(): Animation[],                  // looping tweens
+  channels?(): IdleChannel[],            // idle-driver channels (arm idles, taps, scratch, tremble…)
+}
+```
+
+**Adding or replacing a section = one scene file + one entry in `scenes/index.ts`.**
+
+## Pak's head and the guiding line (journey.tsx)
+
+- **The line passes exactly through every head point**, and the head never leaves it. Per floor it is a
+  smooth "race-track" sweep built from dense points and joined with **centripetal Catmull-Rom**:
+  1. a run through the body to the right safe edge;
+  2. a half-circle down (radius = drop ÷ 4, ≈ 265);
+  3. a long run back across the whole width, under the content;
+  4. a half-circle at the left safe edge;
+  5. a run into the next body.
+
+  The line passes straight through each neck point (it arrives from the left and leaves to the right,
+  never U-turns). A multi-stop arc (S4) is entered and left along its own tangent.
+  The measured max turn is ≤ 8° per 10 units.
+
+- **Travel**: one `motionPath` tween per floor, from the departure stop (`depart`) to the next dock
+  (`arrive`), with `story.glide`: it accelerates off, glides at a constant speed, then decelerates and
+  **stops exactly on the head point**.
+  The camera pans down in the same window. Tilt follows the path, clamped to ±12°, blended from/to
+  each body's own tilt.
+- **Land / depart** only use the inner `squash` / `tilt` groups (landing squash + settle bounce;
+  anticipation dip), so the root never leaves the line. Glasses pop in and out with the client role.
+- **In-scene moves** (S4 leans): `ctx.slideHead(from, to, at, dur, ease)` slides the head along the
+  line between stops on the neck arc, with the same timing and ease as the torso lean.
+- **Velocity squash**: an inner `speed` group, ticker-driven from the head's measured speed (the
+  legacy "fast" mood). It is not a scrubbed property.
+- **Style**: dashed = ahead; solid + glow (dashoffset) = travelled. All three strokes use a vertical
+  userSpace gradient in the scene themes, so the line takes each floor's colour and blends between them.
+
+## Travelling objects (STORY.md "Travelling objects")
+
+Each has its own motion; none follows the guiding line. All three are scrubbed and replay exactly.
+
+### The shock (S0): through wires (`lib/wire.ts`, `scenes/s0-idea.tsx`)
+
+- **Wires are scenery** (drawn from the start, behind the desk top): wire A (data, cyan-tinted) leaves
+  the back of the client's monitor, runs down beside the rear desk leg (2 clips), through a floor
+  grommet and a channel in the slab, along the bottom of the slab (1 clip) and **up** into the
+  satellite's tether port. Wire B (power) runs parallel to it down the leg, then into a power strip.
+  `routedPath(points, 14)`: straight runs, circular corners r = 14; it returns the corner fractions.
+- **The satellite stays in the slab gap** under the client's floor: the camera is already panning down
+  when the shock arrives (0.100) and the signal leaves (0.108), so a higher satellite would be off screen.
+  Hence the route: down through the floor, then up into the satellite.
+- **The shock**: a hot white core + theme-blue glow + a short streak (`autoRotate` along the wire) and 3
+  crackle sets flickering on an idle loop. It moves with `motionPath` on wire A, eased by
+  `surgeEase(19)`: a seeded, monotonic speed profile with 3 stutters and 3 bursts.
+- **Arcs**: at every corner, clip and the grommet (7 points), a burst of jagged arcs pops exactly when the
+  head passes (`surgeEase().inverse(f)`), then fades.
+- **Wake**: 3 dash windows (260 / 120 / 40 units, faint → hot) on wire A trail the head
+  (`stroke-dashoffset` from the tween's `onUpdate`), so the wire lights up behind it and fades back to dark.
+- On arrival (0.100): the satellite powers up (panel glint, green light, dish glow; `satellitePowerUp`).
+
+### The signal (S1): one curved arc
+
+- `arcCurve(dish, server top, { bulge: 0.75 × flightAmp, side: −1 })`: one cubic whose two control
+  points are pushed toward the content side, clamped inside `safeRange()`. It turns one way only
+  (checked: `signalOneArc`).
+- The pulse follows it with `story.glide` (0.108–0.170). 12 **radio-wave rings** (3 concentric arcs
+  facing the travel direction) spawn at the pulse's position, grow 0.3 → 2.4× and fade.
+- A faint **dotted arc** is shown through a mask of 3 dash windows round the pulse: 140 units behind
+  (50%), 200 ahead (100%), the next 120 (40%), so it appears just ahead and fades behind.
+
+### The zip (S4 → S5): the only swerve
+
+A paper-plane glide (`fly()` + `swerveCurve`):
+
+- It launches sideways toward the wide (content) side and glides out to a seeded reach (≤ ~40% of
+  the viewport width). It banks round a half-circle turn, glides back across, and so on.
+- It uses an odd number of broad turns (3), so it always launches into open space and its last turn
+  brings it back onto the target.
+- Turn radius = drop ÷ 6 (≥ 78 units, max turn ≤ 8.5° per 10 units). Everything is clamped inside
+  `safeRange()`.
+- Easing is `story.glide` (see Pacing). Banking = turn rate × 0.6, clamped to ±25°.
+- Fixed seeds: zip 37 (confetti 51, sparks 52), shock surge 19. The swerve path is never rendered.
+
+## Props and equipment (STORY.md "Props and equipment detail")
+
+Same cel-shaded style as the bodies (base, navy shadow strip, highlight edge, contact AO), tokens only
+(`--color-story-{foil*, cell*, case*, metal, pcb, wire*, rgb-*, product-*}`).
+
+- **Monitor** (`devices.tsx`): slim bezel + chin + power LED, neck + oval base, a cable from the back,
+  two glare bands, and the screen's light on the wall and a lit strip on the desk (`${id}-light`).
+  Screen = `screenSize(w, h)` (w − 14 × h − 16). Dev desk: MAIN 230×150 at cx 985 (screen 216×134, the
+  same as the client's) and SECONDARY 184×124 at cx 1166, `angled` (a slight perspective), behind it.
+  Content: S2 editor (tabs, gutter, syntax colours, caret) + terminal; S3 meeting + wireframe; S4 editor
+  / build → finished product.
+- **PC tower** (`PcTower`, 92×200, x 1240): white shell with vents, front mesh and LED; a glass panel
+  showing the motherboard (VRMs, slots), a tower cooler + fan, 4 RGB RAM sticks, a GPU with 2 fans,
+  2 front + 1 rear fans, a PSU shroud, braided cables. Idle (`pcIdle`): the fans spin, the RGB spill
+  cross-fades purple → cyan → blue.
+- **Keyboard + mouse** (`GamingKeyboard`, `GamingMouse`): a tilted top-down plate with 4 rows of
+  keycaps; per-key RGB = a two-cycle rainbow under the caps (and faintly on them), slid by one cycle on
+  an idle loop (`keyboardIdle`): a rainbow wave. A gaming mouse with an RGB strip on a pad. The client
+  has the same keyboard with RGB off. S4 slides the keyboard right (cx 1062) so the SHIP word keeps its
+  place within the arm's reach.
+- **Satellite** (`satellite.tsx`): gold-foil body (facets, crinkles), two solar wings with a cell grid on
+  struts, a dish facing down toward the server room, a feed horn and a whip antenna, a status light
+  and a tether port. Idle: ±2.2° drift round the port (the wire's end stays put).
+- **Meeting gear (S3)**: an over-ear **headset** on Pak (PakHead `headset` group; scene `gear:
+'headset'` makes the journey pop it in on landing and out on departure, like the client's glasses)
+  and a **desk mic** (`DeskMic`): clamp, boom with a spring, a mic in a shock mount pointing at the
+  mouth, a pop filter.
+
+## The finished product (STORY.md "The finished product", `parts/product.tsx`)
+
+- ONE component, `<FinishedProduct w h uid>`, drawn in a fixed 216×134 design box and scaled into any
+  screen: navbar (logo, links, CTA pill), hero (eyebrow, 2 headline lines, body lines, a gradient button
+  - a ghost button, an illustrated sunset image), 3 cards (gradient image + icon, title, text lines).
+    No real words (text lines), so nothing needs mirroring.
+- `<ProductWireframe>` = the same layout grid in grey outlines (S3, secondary monitor).
+- **S4**: on the slam both monitors flip to `FinishedProduct`; a "SHIPPED" check badge (`#s4-badge`,
+  an overlay) pops on the main monitor and its light brightens.
+- **S5**: when the zip lands the product opens out of the centre of the client's screen (0.15 → 1).
+- Checked: the S4 and S5 product markup is identical (uid stripped) and the two crops differ by ≤ 2% of
+  pixels (only the rooms' light over the glass differs); `product-side-by-side.png`.
+
+## Scene colour themes
+
+| S   | Theme  | Token                                                                                         |
+| --- | ------ | --------------------------------------------------------------------------------------------- |
+| 0   | blue   | `--color-theme-blue` #3D8BFF                                                                  |
+| 1   | green  | `--color-theme-green` #3DDC84                                                                 |
+| 2   | orange | `--color-theme-orange` #FF8A3D                                                                |
+| 3   | purple | `--color-theme-purple` #A66BFF                                                                |
+| 4   | red    | `--color-theme-red` #B3122E (deep crimson; SHIP stays `--color-story-ship` #FF3D55, brighter) |
+| 5   | yellow | `--color-theme-yellow` #FFD447                                                                |
+
+`ThemeWash` (Defs) is added to every bg layer automatically: a tinted vertical gradient plus a
+key-light glow. Room glows and the pendant lamp use the theme; story objects keep their own colours.
+
+## Bodies and arms (`parts/rig.tsx`, `parts/body.tsx`, `parts/rooms.tsx`, `lib/armSolver.ts`, `lib/idle.ts`)
+
+### Body and clothing detail (pass 5, `parts/body.tsx`)
+
+Every part is drawn in its own bone frame (bone along +y), so clothes follow the joints.
+
+- **Silhouette**: one shaped torso path (chest, waist taper, hips). Shoulder caps, elbow and knee discs in
+  the clothing colour bridge each joint at any angle; the limbs taper.
+- **Cel shading**: base + a navy shadow strip (`fill-story-shadow`) on the back edge of every part (the
+  rooms' key lights are in front of the characters), soft AO (`#story-shadow`) under the chin, at sleeve
+  and shorts hems and at the lap, and a rim light on the back edge in the scene's theme colour
+  (`--story-rim`, set per scene layer by `StoryStage`). The far limbs get an extra navy overlay.
+- **Folds follow the pose**: `${rig}-arm{N,F}-fold` / `-leg{N,F}-fold` crease groups; the arm solver's
+  per-frame pass sets their opacity from the elbow flexion (30° → 120°) and the knee bend (25° → 95°).
+- **Hands**: four fingers + thumb (side view: the back fingers darker), knuckle crease, wrist joint disc.
+  Shapes: rest, open, point, fist, thumb, claw, interlace. **Thumbs up**: a closed fist with the curled
+  fingers stacked forward and the thumb along the hand's axis (+y); with the S5 forearm vertical it
+  points straight up (checked: ≤ 12°).
+- **Outfits** (`Skin`):
+  - `client`: shirt with collar, placket + 5 buttons, chest pocket, button cuffs; tie knot, blade, tip;
+    belt + buckle; trousers with crease, pocket, knee folds, hem break; leather shoes.
+  - `ops`: ribbed sweater (collar, cuffs, hem); jeans (waistband, rivet, belt loop, seams); sneakers.
+  - `dev` (S2, S4), **black on black**: black tee with ribbed crew neck, shoulder / side seams, hem
+    double stitch, lap folds and a charcoal front sheen; black shorts with waistband, drawstring and hem
+    bands; charcoal ankle socks; black sneakers.
+  - `devMeeting` (S3): suit jacket with notch lapels, 2 buttons, welt pocket and sleeves showing the white
+    shirt cuff; shirt V + tie; **red shorts with pink hearts** (`#story-hearts` pattern), bare legs,
+    black socks.
+  - Tokens: `--color-story-{black, charcoal, charcoal-hi, suit, suit-hi, shirt-white, heart-red,
+heart-pink, jeans, jeans-hi, leather, sole-light, skin-hi, shadow}`.
+
+### Depth order (STORY.md "Arms and limbs")
+
+The near arm (N) is the right / front arm, the far arm (F) the left / back arm (RTL mirrors the frame, so
+the order flips with it). `Rig` draws everything except the near arm; `<RigNear>` draws the near arm in
+the scene's **`Near` layer, above Pak's head**, inside a twin chain `root-n > torso-near` (poseTo,
+setPose and the root idle drive both twins). The far arm stays inside the torso group, behind the torso
+and the head. Head-touching targets keep the near forearm off the face: S2 now has the near hand on the
+keys and the **far** hand on the side of the head (behind it, the fingers peeking out past the back of
+the skull); S4's near hand sits high on the back of the skull, so its forearm crosses the header, not
+the eyes.
+
+- Every joint is `translate > idle group (-i, ticker) > pose group`. The timeline poses only the root,
+  torso and legs (`poseTo`, `setPose`); **arm joints are written only by the arm solver**.
+- **Arm rig** (STORY.md "Arms and limbs"):
+
+  ```
+  shoulder S (on the torso; follows lean, root tilt and breathing)
+    └ upper arm 92        shoulder −185° … +55°   (0 = hanging; − = forward / up)
+        └ forearm 82      elbow flexion 0° … 145°, one way (elbow → wrist pivot; capsule drawn 84)
+            └ hand        wrist ±70° relative to the forearm
+  ```
+
+  - The timeline tweens each arm's **target state** `{ from, to, t, lift }` with `armTo()` (soft
+    `sine.inOut`; only the slam uses `power4.in`). A per-frame ticker resolves the targets, blends them
+    (the wrist orientation trails the position), solves 2-bone IK (law of cosines, the natural elbow
+    side) and clamps the joints. Out-of-reach targets clamp to full reach: bones never stretch.
+  - Targets are scene points (keys, desk, laptop keys, the SHIP word, thighs) or head-relative points
+    computed from the BODY's current head point (chin, side / back of the head), so hands stay on the
+    head while the body leans and stay there after the head has left.
+  - **Desk clearance**: `registerArms(…, desk)`. When a straight hand path would pass through the
+    desk slab (lap ↔ desk), the hand curves through a point just in front of and above the front edge.
+  - The pose is a pure function of the scrubbed state and the body pose: it rewinds exactly.
+  - `window.__story.arms()` / `solveArms()` expose the solver to the checks.
+
+- Hand shapes are switched with `handTo` (timeline sets): rest, open, point, fist, thumb, claw,
+  interlace.
+- **Gestures (one small one per character)**: S0 hand off the chin, index slightly raised as the bulb
+  lights, then onto the desk (intro); S1 typing on the laptop, a small lift at "!" then typing again;
+  S2 the near hand on the keys, the far hand on the side of the head, behind it (scratch); S3 the hand slides toward the
+  mockup and turns palm-up, then back; S4 hover / slam / release / hands behind the head; S5 a small
+  thumbs up at chest height.
+- Idle channels (hand / finger groups only, so contact holds): S1 typing taps, S2 scratch + taps, S4
+  tense-hand tremble (≤ 1.5°), heartbeat, crackle, breathing on every body (shoulders re-solved).
+
+## Section 4: SHIP
+
+- 3D letters: 6 darker extrusion copies + a bright face that **sinks** into the depth on impact.
+  Heartbeat glow: idle double-beat + growing scrubbed beats in tension.
+- **Tension** 0.642: lean in (head slides to `tension`), the hand hovers above the word (claw, faint
+  tremble), determined face, growing heartbeat, crackle, spotlight vignette.
+- **Slam** 0.664–0.670 (≈ 2 wheel steps):
+  - windup, then the fist drives down onto the word with speed lines (head → `slam`); hit at 0.6672;
+  - on impact: a white flash (≈ 1–2 frames), faces sink + squish with a jelly ripple S→P, two
+    shockwaves, 28 confetti + 10 sparks, camera punch-in + desk shake, monitors flip to "SHIPPED".
+- **Release** 0.670: the letters spring back one by one (elastic + a little wave), a puff, the hand
+  lifts off and rests beside the word; the zip launches (0.672 → 0.858).
+- **Relief** 0.686, **the last beat**: relieved eyes + soft smile, an exhale, then a slow deep recline
+  (0.700–0.735: torso −31°, chair −7°, legs stretched; the head slides along the neck arc to `relief`)
+  while both hands rise and settle behind the back of the head, fingers interlaced.
+- **Hold** 0.735–0.772 on the relieved face. Then the head departs from `relief`; the body keeps the
+  pose with the hands where the head was.
+
+## Determinism (why scrubbing backwards is exact)
+
+- Master timeline defaults `immediateRender: false`, `lazy: false`; every initial state (rig poses, hand
+  shapes, head on the line's own parameterisation) is set before building; each property's tweens are
+  sequential; `invalidateOnRefresh: false`.
+- The scrub smoothing only eases how fast the timeline reaches a progress; the frame AT a progress is
+  identical in both directions (the check script asserts it, bursts included).
+- The layout frame is separate and not animated. Idle channels only touch dedicated idle groups.
+
+### Deliberate exceptions to "transforms and opacity only"
+
+The travelled line uses `stroke-dashoffset`. The camera writes layer `transform` / bg `opacity`
+attributes, and the head tilt and flight bank are set from scrubbed tweens' `onUpdate`.
+
+### Reduced motion
+
+There is no intro, no idles and no Lenis, and the timeline holds **instant key frames** per section:
+
+- S1: "!" + the hand on the laptop keys.
+- S2: one hand on the keys, the other on the side of the head.
+- S3: palm-up + both clouds.
+- S4: relief pose + "SHIPPED", with no bursts, flashes or shakes.
+- S5: page + happy + thumbs up.
+
+## Verifying
+
+`npm run build && npx vite preview --port 4173`, then
+`node scripts/shoot-story.mjs [base] [outDir] [all|shots|checks|pacing|feel]`:
+
+- **shots**:
+  - the intro (chin in the flicker, "aha", hand to the desk);
+  - the STORY.md key frames (scroll-driven, waiting for the scrub to settle) at 1920 EN (+ story-only),
+    1280 EN, 1280 AR and 1920 AR;
+  - 18 arm / SHIP close-ups at 2× (S0 desk + relaxed; S1 typing, pause, typing; S2 keys + head; S3
+    rest + palm; S4 tension, windup, slam down, impact, release, relief start, relief, final hold,
+    after the head left; S5 thumbs up);
+  - mobile and reduced motion;
+  - the focal-coverage check.
+- **checks** (1280/1920 × EN/AR; `CHECK_TAGS=en-1920` to run one):
+  - the head on the line (< 2 units) and stopped exactly on every stop; one head;
+  - line + flights smooth (< 9° per 10 units) and, with the head, inside the 4% margins;
+  - identical replay, forward / backward / jumps, of the head, flights, confetti, rings, letters,
+    flash, shake and screens; theme order;
+  - **arms**, every 0.001 of progress: bone lengths 92 / 82 from the joints' screen positions
+    (< 0.5), elbow 0–145°, shoulder and wrist limits, hands on contact targets (< 2 units), no arm
+    segment through a desk slab.
+- **pacing** (also part of `checks`), at 1920, 1280 and 375: scroll per section ≥ 2 vh, per trip /
+  flight ≥ 1 vh, and the worst horizontal move of the head / shock / signal / zip per 100px wheel
+  step (≤ 20% vw on desktop, ≤ 34% on a phone).
+- **checks (pass 5)**: `armLayers` (every `-armN-u` painted after `#pak`, every `-armF-u` before it) and
+  `thumbsUp` (S5, 0.882–1.0: thumb ≤ 12° and forearm ≤ 20° from vertical on screen).
+- **bodies**: full-body 2× close-ups of every character (`body-*.png`).
+- **site** (`node scripts/shoot-site.mjs [base] [outDir]`, not the story): reload → top + intro; `#hash`
+  → intro, then a smooth scroll; reduced-motion jump; favicon, manifest and site name (EN + AR); the
+  cursor ink sequence (trail timing, a face drawn on empty space surviving a 300px scroll, fading, rules).
+- **checks (pass 6)**: `shockOnWire` (the shock within 1 unit of wire A at every 0.0005 of 0.040–0.100;
+  the shock is exempt from `smoothFlights`, its wire has deliberate r = 14 corners), `signalOneArc`
+  (the signal path never changes turning direction); the replay sample includes the wire wake, an arc,
+  the satellite glint, a signal ring, the dotted lead, the SHIPPED badge and the S5 product.
+- **props** (`… props`, also part of `shots`): 2× close-ups `prop-*.png` (wires idle, shock on a run and
+  at a corner, satellite waiting / powered, signal arc early / late, dev monitors, PC glass panel, RGB
+  keyboard + mouse, headset + mic, meeting monitors, shipped monitors, the client's product) and the
+  finished-product side-by-side check.
+- **feel**: the wheel/swipe measurement above (`FEEL_PAIRS="1.3:0.1,1.5:0.12"` to choose the pairs).
+
+## Section timing (page progress)
+
+At 30 vh of scroll, 0.01 progress = 0.3 vh.
+
+| Section       | Range     | Head arrives | Beats (arms in italics)                                                                                                       | Head departs |
+| ------------- | --------- | ------------ | ----------------------------------------------------------------------------------------------------------------------------- | ------------ |
+| 0 The idea    | 0.00–0.12 | at load      | intro: _chin → "aha" (index up) → desk_; _hands to the thighs_ 0.037; shock 0.040–0.100 via the wires, sat powers up 0.100    | 0.034        |
+| 1 Received    | 0.12–0.28 | 0.155        | signal arc 0.108–0.170 + rings, ports flash; _keys_ 0.158; "!" 0.176 + _pause-lift_; nods; _typing_ 0.200–0.236; _hang_ 0.242 | 0.238        |
+| 2 Development | 0.28–0.44 | 0.300        | _N keys_ 0.302, _F side of the head_ 0.305 (scratch, taps); _thighs_ 0.401                                                    | 0.398        |
+| 3 The update  | 0.44–0.62 | 0.462        | _desk_ 0.464; big cloud 0.478; my cloud 0.505 + _palm-up_ 0.508; _desk_ 0.535; small cloud hides 0.562                        | 0.572        |
+| 4 Ship it     | 0.62–0.80 | 0.632        | tension 0.642; slam 0.664–0.670; release 0.670 (zip → 0.858); relief 0.686–0.735; hold to 0.772                               | 0.772        |
+| 5 Delivered   | 0.80–1.00 | 0.836        | _desk_ 0.838; zip lands 0.858 + glow pop; happy + bounce 0.862; _thumbs up_ 0.864 (thumb shape 0.878); holds to 1.0           | —            |
+
+## Open points for review
+
+- Mobile: centred and dimmed (accepted in pass 2). Story gaps are full-width breaks between panels.
+- Pacing is by spacing (gaps), not pinning; switch only if you prefer panels to hold still.
+- No `pak_head_happy.png` was provided; the smile + `^^` overlay is used (S4 relief, S5).
+- S4: the keyboard slides right (cx 1062) so the SHIP word stays within the arm's reach.
+- S0: the satellite stays in the slab gap (camera timing), so wire A goes down through the floor and then
+  UP into it, rather than up a wall.
+- S5: no badge or check overlay on the client's screen (the product itself is the payoff).
+
+## Page progress map
+
+Content blocks are separated by story gaps sized so the whole page is 30 viewport heights of scroll, so
+the progress at which each block appears depends on the viewport. Use `?debug` to read exact values. The sections in order are: Home → About → Skills → Projects →
 Experience → Contact → Footer. (Approach is hidden for now. Turning it on shifts every range after
 Projects.)
 

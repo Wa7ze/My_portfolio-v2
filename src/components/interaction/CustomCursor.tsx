@@ -3,7 +3,7 @@ import { gsap } from '../../lib/gsap';
 import { prefersReducedMotion } from '../../lib/motion';
 import { currentStoryTheme } from '../../story/useStoryProgress';
 import type { Theme } from '../../story/config';
-import { Ink, isEmptyAt, renderInk } from './ink';
+import { Ink, isEmptyAt, renderAllInk } from './ink';
 
 const INTERACTIVE = 'a, button, [role="button"], summary, label, [data-interactive]';
 const CYAN = '61 224 255'; // --color-cyan as RGB channels for canvas strokes
@@ -27,7 +27,7 @@ function themeColors(): Record<Theme, string> {
  * screen-fixed canvas (pointer-events: none, never blocks a click):
  *  - a glowing cyan node that follows the pointer, and a ring over interactive elements (shrinks
  *    while pressed);
- *  - MOVING: the pointer leaves a glowing trail (each point 0.5s, then a 0.3s fade);
+ *  - MOVING: the pointer leaves a faint glowing trail (35% at most; each point 0.25s, then a 0.2s fade);
  *  - DRAWING: press and drag on EMPTY space (not a control, not text) to draw (each point 1.5s, then
  *    a 0.5s fade); the trail is off while any drawing is visible.
  * Ink is stored in PAGE coordinates and drawn at (page − scroll) every frame, so drawings scroll
@@ -42,7 +42,10 @@ export function CustomCursor() {
     const canvas = canvasRef.current;
     if (!canvas || prefersReducedMotion() || !window.matchMedia('(pointer: fine)').matches) return;
     const ctx = canvas.getContext('2d');
-    if (!ctx) return;
+    // Offscreen layer for the moving trail (composited once at its opacity).
+    const layerCanvas = document.createElement('canvas');
+    const layer = layerCanvas.getContext('2d');
+    if (!ctx || !layer) return;
 
     const html = document.documentElement;
     const ink = new Ink();
@@ -64,7 +67,10 @@ export function CustomCursor() {
       vh = window.innerHeight;
       canvas.width = vw * dpr;
       canvas.height = vh * dpr;
+      layerCanvas.width = vw * dpr;
+      layerCanvas.height = vh * dpr;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      layer.setTransform(dpr, 0, 0, dpr, 0, 0);
       wake();
     };
 
@@ -73,7 +79,7 @@ export function CustomCursor() {
       const alive = ink.prune(now);
       ctx.clearRect(0, 0, vw, vh);
       if (!disabled) {
-        if (alive) renderInk(ctx, ink.strokes, now, window.scrollX, window.scrollY, vw, vh);
+        if (alive) renderAllInk(ctx, layer, ink.strokes, now, window.scrollX, window.scrollY, vw, vh);
         if (pos) drawNode(pos);
       }
       // Stop when idle: nothing alive and nothing changed since the last frame.

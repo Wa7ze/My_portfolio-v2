@@ -308,6 +308,7 @@ export function buildJourney(
   gsap.set([pak.squash, pak.tilt], { svgOrigin: PAK.origin.bottom });
   gsap.set(pak.speed, { svgOrigin: PAK.origin.centre });
   gsap.set([pak.eyes, pak.blink, pak.glasses, pak.brows, pak.relieved], { svgOrigin: PAK.origin.eyes });
+  gsap.set(pak.headset, { svgOrigin: PAK.origin.centre });
   gsap.set(pak.exclaim, { svgOrigin: PAK.origin.exclaim });
   gsap.set([pak.smile, pak.talk], { svgOrigin: PAK.origin.mouth });
   gsap.set(pak.mouthO, { svgOrigin: PAK.mouthO });
@@ -369,6 +370,7 @@ export function buildJourney(
       tl.set(cam, { y: sceneOrigin(i), onUpdate: applyCam }, t);
       tl.set(pak.root, { x: d.pt.x, y: d.pt.y, rotation: d.tilt }, t);
       tl.set(pak.glasses, { opacity: s.role === 'client' ? 1 : 0 }, t);
+      tl.set(pak.headset, { opacity: s.gear === 'headset' ? 1 : 0 }, t);
       tl.set(lines, { strokeDashoffset: s.head.depart !== undefined ? offsetAt(d.f) : 0 }, t);
     });
     return { geo, slideHead };
@@ -392,6 +394,8 @@ export function buildJourney(
     tl.to(pak.squash, { scaleX: 0.94, scaleY: 1.08, duration: D * 0.5, ease: 'power2.out' }, t0 + D * 0.3);
     if (s.role === 'client')
       tl.to(pak.glasses, { opacity: 0, scale: 0.5, duration: D * 0.4, ease: 'power2.in' }, t0 + D * 0.2);
+    if (s.gear === 'headset')
+      tl.to(pak.headset, { opacity: 0, scale: 0.7, duration: D * 0.4, ease: 'power2.in' }, t0 + D * 0.2);
     tl.to(pak.pupils, { x: 0, y: 3, duration: D * 0.4, ease: 'power2.out' }, t0 + D * 0.3);
 
     // ---- Travel along the line: accelerate off, glide, decelerate and STOP on the next head point.
@@ -422,6 +426,14 @@ export function buildJourney(
       tl.fromTo(
         pak.glasses,
         { opacity: 0, scale: 0.4 },
+        { opacity: 1, scale: 1, duration: r * 0.6, ease: 'back.out(2.5)', immediateRender: false },
+        arrive + r * 0.4,
+      );
+    }
+    if (next.gear === 'headset') {
+      tl.fromTo(
+        pak.headset,
+        { opacity: 0, scale: 0.7 },
         { opacity: 1, scale: 1, duration: r * 0.6, ease: 'back.out(2.5)', immediateRender: false },
         arrive + r * 0.4,
       );

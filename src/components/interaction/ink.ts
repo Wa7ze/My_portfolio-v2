@@ -9,8 +9,10 @@
 export type InkKind = 'trail' | 'draw';
 
 export const INK = {
-  trail: { hold: 500, fade: 300, width: 3 },
-  draw: { hold: 1500, fade: 500, width: 5 },
+  /** Moving state: faint (35% at its brightest) and short-lived. */
+  trail: { hold: 250, fade: 200, width: 3, opacity: 0.35 },
+  /** Drawing state: fully opaque, 1.5s. */
+  draw: { hold: 1500, fade: 500, width: 5, opacity: 1 },
   /** Minimum pointer travel (px) between stored points. */
   minStep: 2,
   /** Width taper over the first / last px of a stroke. */
@@ -137,6 +139,34 @@ export class Ink {
 }
 
 /**
+ * Renders all ink: drawings straight onto `ctx`; the moving trail first onto `layer` at full strength,
+ * then composited once at `INK.trail.opacity`, so overlapping segment joints never stack above it.
+ */
+export function renderAllInk(
+  ctx: CanvasRenderingContext2D,
+  layer: CanvasRenderingContext2D,
+  strokes: readonly Stroke[],
+  now: number,
+  sx: number,
+  sy: number,
+  vw: number,
+  vh: number,
+): void {
+  const trail = strokes.filter((s) => s.kind === 'trail');
+  const draw = strokes.filter((s) => s.kind === 'draw');
+  if (trail.length) {
+    layer.clearRect(0, 0, vw, vh);
+    renderInk(layer, trail, now, sx, sy, vw, vh);
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalAlpha = INK.trail.opacity;
+    ctx.drawImage(layer.canvas, 0, 0);
+    ctx.restore();
+  }
+  if (draw.length) renderInk(ctx, draw, now, sx, sy, vw, vh);
+}
+
+/**
  * Renders the strokes onto a screen-fixed canvas. `sx`, `sy` = current scroll (page → screen).
  * Smooth: quadratic curves through the midpoints. Tapered ends. Glow = a wide faint pass under the
  * core. Segments with the same (quantized) alpha and width are batched into one path.
@@ -192,7 +222,7 @@ export function renderInk(
         const a = pts[i] as InkPoint;
         const b = pts[i + 1] as InkPoint;
         const alpha = inkAlpha(s.kind, now - b.t) * (pass === 'glow' ? INK.glowAlpha : 1);
-        if (alpha <= 0.01) {
+        if (alpha <= 0.005) {
           flush();
           key = '';
           continue;
@@ -200,7 +230,7 @@ export function renderInk(
         const d = ((dist[i] ?? 0) + (dist[i + 1] ?? 0)) / 2;
         const taper = Math.min(1, (d + 2) / INK.taper, (total - d + 2) / INK.taper);
         const w = base * Math.max(0.25, taper) * (pass === 'glow' ? INK.glowWidth : 1);
-        const k = `${Math.round(alpha * 20)}|${Math.round(w * 2)}`;
+        const k = `${Math.round(alpha * 40)}|${Math.round(w * 2)}`;
         // Segment: from the midpoint before a, through a (control), to the midpoint of a-b.
         const prev = i > 0 ? (pts[i - 1] as InkPoint) : null;
         const m0x = prev ? (prev.x + a.x) / 2 : a.x;
@@ -211,7 +241,7 @@ export function renderInk(
         if (k !== key) {
           flush();
           key = k;
-          ctx.globalAlpha = Math.round(alpha * 20) / 20;
+          ctx.globalAlpha = Math.round(alpha * 40) / 40;
           ctx.lineWidth = Math.round(w * 2) / 2;
           ctx.beginPath();
           ctx.moveTo(m0x - sx, m0y - sy);

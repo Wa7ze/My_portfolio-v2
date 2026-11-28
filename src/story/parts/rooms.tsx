@@ -7,19 +7,17 @@ import { DESK_Y, FLOOR_Y, type Pt } from '../world';
 import {
   Bulb,
   ChairSide,
-  CodeLines,
   Desk,
   Glow,
-  Keyboard,
-  Monitor,
+  type GlowColor,
   NightWindow,
-  PcCase,
   PendantLamp,
   Plant,
   Poster,
   Shelf,
   Storey,
 } from './props';
+import { GamingKeyboard, GamingMouse, keyboardIdle, Monitor, PcTower, pcIdle, screenSize } from './devices';
 import { headAt, idleOf, makePose, Rig, RigNear, type Pose, type Skin } from './rig';
 
 /*
@@ -40,6 +38,8 @@ export const CLIENT_HIP = { x: 740, y: SEAT_Y } as const;
 export const CLIENT_DESK = { x1: 830, x2: 1330, y: DESK_Y } as const;
 export const CLIENT_LEAN = 6;
 export const CLIENT_MONITOR = { cx: 1150, top: 452, w: 230, h: 150 } as const;
+/** The client's screen (content box): the same size as the dev's main screen (the product matches). */
+export const CLIENT_SCREEN = screenSize(CLIENT_MONITOR.w, CLIENT_MONITOR.h);
 export const CLIENT_SCREEN_CENTRE = {
   x: CLIENT_MONITOR.cx,
   y: CLIENT_MONITOR.top + CLIENT_MONITOR.h / 2,
@@ -111,11 +111,14 @@ export function ClientRoomMid({
   prefix,
   screen,
   pose,
+  behindDesk,
   children,
 }: {
   prefix: string;
   screen: ReactNode;
   pose: Pose;
+  /** Drawn before the desk (S0: the cable runs, which pass behind the desk top). */
+  behindDesk?: ReactNode;
   children?: ReactNode;
 }) {
   return (
@@ -124,8 +127,9 @@ export function ClientRoomMid({
       <g data-focal>
         <Rig id={`${prefix}-client`} skin="client" hip={CLIENT_HIP} pose={pose} seated />
       </g>
+      {behindDesk}
       <Desk x1={CLIENT_DESK.x1} x2={CLIENT_DESK.x2} />
-      <Keyboard cx={930} />
+      <GamingKeyboard id={`${prefix}-kb`} cx={930} rgb={false} />
       <g data-focal>
         <Monitor id={`${prefix}-monitor`} {...CLIENT_MONITOR}>
           {screen}
@@ -208,12 +212,16 @@ export const DEV_HIP = { x: 720, y: SEAT_Y } as const;
 /** The dev's desk slab (local x range; top at DESK_Y). */
 export const DEV_DESK = { x1: 800, x2: 1335, y: DESK_Y } as const;
 export const DEV_LEAN = 8;
+/** MAIN monitor (larger, centred in front of the developer) + SECONDARY (smaller, angled, to the side). */
 export const DEV_MONITORS = {
-  left: { cx: 965, top: 470, w: 180, h: 126 },
-  right: { cx: 1162, top: 470, w: 180, h: 126 },
+  main: { cx: 985, top: 452, w: 230, h: 150 },
+  side: { cx: 1166, top: 468, w: 184, h: 124 },
 } as const;
-export const DEV_SCREEN = { w: DEV_MONITORS.left.w - 16, h: DEV_MONITORS.left.h - 16 } as const;
+export const DEV_MAIN_SCREEN = screenSize(DEV_MONITORS.main.w, DEV_MONITORS.main.h);
+export const DEV_SIDE_SCREEN = screenSize(DEV_MONITORS.side.w, DEV_MONITORS.side.h);
 export const KEYBOARD_X = 905;
+/** The big white tower on the desk (right end). */
+export const DEV_PC = { x: 1240, w: 92, h: 200 } as const;
 export const DEV_DOCK = headAt(DEV_HIP, { root: 0, lean: DEV_LEAN });
 
 export const DEV_FEET = {
@@ -292,33 +300,41 @@ export function DevRoomBg({ theme }: { theme: Theme }) {
 
 export function DevRoomMid({
   prefix,
-  left,
-  right,
+  main,
+  side,
   pose,
   theme,
-  monitorTop = DEV_MONITORS.left.top,
+  monitorTop = DEV_MONITORS.main.top,
+  mainLight = 'cyan',
+  sideLight = 'cyan',
   onDesk,
   deskId,
-  keyboard = true,
+  keyboardX = KEYBOARD_X,
   overlay,
   skin = 'dev',
 }: {
   prefix: string;
   /** Outfit: black on black at the desk (S2, S4); suit + heart shorts in the meeting (S3). */
   skin?: Extract<Skin, 'dev' | 'devMeeting'>;
-  left: ReactNode;
-  right: ReactNode;
+  /** Screen content of the MAIN monitor (DEV_MAIN_SCREEN) and the SECONDARY one (DEV_SIDE_SCREEN). */
+  main: ReactNode;
+  side: ReactNode;
   pose: Pose;
   theme: Theme;
+  /** Top of the main monitor (the secondary keeps its offset). */
   monitorTop?: number;
+  mainLight?: GlowColor;
+  sideLight?: GlowColor;
   /** Extra objects on the desk (in front of the monitors). */
   onDesk?: ReactNode;
   /** Id of the group holding desk + monitors + PC (Section 4 shakes it). */
   deskId?: string;
-  keyboard?: boolean;
+  /** Keyboard centre (Section 4 slides it right, out of the SHIP word's way). */
+  keyboardX?: number;
   /** Drawn on top of the whole room (e.g. a spotlight vignette). */
   overlay?: ReactNode;
 }) {
+  const dy = monitorTop - DEV_MONITORS.main.top;
   return (
     <Storey>
       <PendantLamp x={1235} y={250} light={theme} />
@@ -327,16 +343,27 @@ export function DevRoomMid({
       </g>
       <g id={deskId}>
         <Desk x1={DEV_DESK.x1} x2={DEV_DESK.x2} />
-        {keyboard && <Keyboard cx={KEYBOARD_X} />}
         <g data-focal>
-          <Monitor id={`${prefix}-mon-l`} {...DEV_MONITORS.left} top={monitorTop}>
-            {left}
-          </Monitor>
-          <Monitor id={`${prefix}-mon-r`} {...DEV_MONITORS.right} top={monitorTop}>
-            {right}
+          <Monitor
+            id={`${prefix}-mon-r`}
+            {...DEV_MONITORS.side}
+            top={DEV_MONITORS.side.top + dy}
+            light={sideLight}
+            angled
+          >
+            {side}
           </Monitor>
         </g>
-        <PcCase x={1272} ledId={`${prefix}-pc-led`} />
+        <g data-focal>
+          <PcTower id={`${prefix}-pc`} {...DEV_PC} />
+        </g>
+        <g data-focal>
+          <Monitor id={`${prefix}-mon-l`} {...DEV_MONITORS.main} top={monitorTop} light={mainLight}>
+            {main}
+          </Monitor>
+        </g>
+        <GamingKeyboard id={`${prefix}-kb`} cx={keyboardX} />
+        <GamingMouse id={`${prefix}-mouse`} cx={keyboardX + 128} />
       </g>
       <g data-focal>
         <Rig id={`${prefix}-dev`} skin={skin} hip={DEV_HIP} pose={pose} seated />
@@ -364,55 +391,197 @@ export function DevRoomFg() {
   return <Plant x={360} scale={0.95} />;
 }
 
-/** Code editor screen content. */
-export function EditorScreen() {
+type Tok = 'cyan' | 'amber' | 'ink' | 'ok' | 'theme-purple' | 'err';
+/** Syntax-coloured code: per line an indent and a list of [width, colour] tokens. */
+const CODE: [number, [number, Tok][]][] = [
+  [
+    0,
+    [
+      [22, 'theme-purple'],
+      [30, 'cyan'],
+      [10, 'ink'],
+      [26, 'amber'],
+    ],
+  ],
+  [
+    0,
+    [
+      [22, 'theme-purple'],
+      [40, 'cyan'],
+      [14, 'ink'],
+    ],
+  ],
+  [0, []],
+  [
+    0,
+    [
+      [30, 'theme-purple'],
+      [36, 'cyan'],
+      [24, 'ink'],
+    ],
+  ],
+  [
+    10,
+    [
+      [22, 'theme-purple'],
+      [22, 'ink'],
+      [8, 'ink'],
+      [40, 'amber'],
+    ],
+  ],
+  [
+    10,
+    [
+      [18, 'cyan'],
+      [30, 'ink'],
+      [20, 'ok'],
+    ],
+  ],
+  [
+    20,
+    [
+      [24, 'theme-purple'],
+      [44, 'cyan'],
+      [16, 'ink'],
+    ],
+  ],
+  [
+    20,
+    [
+      [30, 'ink'],
+      [26, 'amber'],
+    ],
+  ],
+  [10, [[8, 'ink']]],
+  [
+    10,
+    [
+      [22, 'theme-purple'],
+      [34, 'ink'],
+      [12, 'err'],
+    ],
+  ],
+  [0, [[8, 'ink']]],
+];
+
+/** Code editor (S2 / S4 main): tab bar, line-number gutter, syntax-coloured lines, a caret. */
+export function EditorScreen({
+  w = DEV_MAIN_SCREEN.w,
+  h = DEV_MAIN_SCREEN.h,
+  caretId,
+}: {
+  w?: number;
+  h?: number;
+  caretId?: string;
+}) {
+  const step = (h - 28) / CODE.length;
   return (
     <g>
-      <rect width={DEV_SCREEN.w} height={16} className="fill-navy-950" fillOpacity={0.6} />
+      <rect width={w} height={h} className="fill-navy-950" fillOpacity={0.55} />
+      {/* Tab bar + window dots. */}
+      <rect width={w} height={14} className="fill-navy-950" fillOpacity={0.8} />
       {[0, 1, 2].map((i) => (
         <circle
           key={i}
-          cx={10 + i * 11}
-          cy={8}
-          r={3}
+          cx={8 + i * 8}
+          cy={7}
+          r={2.4}
           className={i === 0 ? 'fill-err' : i === 1 ? 'fill-amber' : 'fill-ok'}
         />
       ))}
-      <CodeLines
-        x={10}
-        y={26}
-        step={13}
-        rows={[
-          [0, 60, 'cyan'],
-          [12, 100, 'ink'],
-          [12, 80, 'amber'],
-          [24, 90, 'ink'],
-          [24, 50, 'cyan'],
-          [12, 110, 'ink'],
-          [0, 30, 'cyan'],
-        ]}
-      />
+      <rect x={36} y={2} width={46} height={12} rx={2} className="fill-navy-700" />
+      <rect x={41} y={6.5} width={30} height={2.5} rx={1.2} className="fill-ink" fillOpacity={0.75} />
+      <rect x={86} y={6.5} width={26} height={2.5} rx={1.2} className="fill-ink" fillOpacity={0.3} />
+      {/* Gutter with line numbers. */}
+      <rect y={14} width={16} height={h - 14} className="fill-navy-950" fillOpacity={0.4} />
+      {CODE.map(([indent, toks], i) => {
+        let x = 22 + indent;
+        const y = 20 + i * step;
+        return (
+          <g key={i}>
+            <rect
+              x={5}
+              y={y}
+              width={i + 1 > 9 ? 7 : 4}
+              height={2.6}
+              rx={1}
+              className="fill-ink-3"
+              fillOpacity={0.5}
+            />
+            {toks.map(([tw, c], k) => {
+              const el = (
+                <rect
+                  key={k}
+                  x={x}
+                  y={y}
+                  width={tw}
+                  height={2.8}
+                  rx={1.2}
+                  className={`fill-${c}`}
+                  fillOpacity={c === 'ink' ? 0.55 : 0.85}
+                />
+              );
+              x += tw + 3;
+              return el;
+            })}
+          </g>
+        );
+      })}
+      <rect id={caretId} x={22 + 20 + 33} y={20 + 7 * step - 1} width={1.6} height={5} className="fill-ink" />
+      {/* Status bar. */}
+      <rect y={h - 6} width={w} height={6} className="fill-theme-purple" fillOpacity={0.55} />
     </g>
   );
 }
 
-/** Terminal screen content; `cursorId` is the blinking cursor. */
-export function TerminalScreen({ cursorId }: { cursorId: string }) {
+/** Terminal (S2 secondary): prompt lines, output, a blinking cursor (`cursorId`). */
+export function TerminalScreen({
+  cursorId,
+  w = DEV_SIDE_SCREEN.w,
+  h = DEV_SIDE_SCREEN.h,
+}: {
+  cursorId: string;
+  w?: number;
+  h?: number;
+}) {
+  const rows: [Tok, number, Tok, number][] = [
+    ['ok', 10, 'ink', 60],
+    ['ink', 0, 'ink', 90],
+    ['ink', 0, 'cyan', 70],
+    ['ok', 10, 'ink', 48],
+    ['ink', 0, 'ok', 100],
+    ['ink', 0, 'ink', 76],
+    ['ok', 10, 'amber', 54],
+  ];
   return (
     <g>
-      <CodeLines
-        x={10}
-        y={16}
-        step={13}
-        rows={[
-          [0, 50, 'ok'],
-          [0, 110, 'ink'],
-          [0, 90, 'ink'],
-          [0, 70, 'cyan'],
-          [0, 120, 'ink'],
-        ]}
+      <rect width={w} height={h} className="fill-navy-950" fillOpacity={0.75} />
+      <rect width={w} height={11} className="fill-navy-700" fillOpacity={0.8} />
+      <rect x={w / 2 - 18} y={4} width={36} height={2.5} rx={1.2} className="fill-ink" fillOpacity={0.4} />
+      {rows.map(([pc, pw, c, cw], i) => (
+        <g key={i}>
+          {pw > 0 && <rect x={8} y={18 + i * 11} width={pw} height={3} rx={1.5} className={`fill-${pc}`} />}
+          <rect
+            x={8 + (pw ? pw + 4 : 0)}
+            y={18 + i * 11}
+            width={cw}
+            height={3}
+            rx={1.5}
+            className={`fill-${c}`}
+            fillOpacity={c === 'ink' ? 0.5 : 0.8}
+          />
+        </g>
+      ))}
+      <rect x={8} y={18 + rows.length * 11 - 1} width={10} height={3} rx={1.5} className="fill-ok" />
+      <rect
+        x={22}
+        y={18 + rows.length * 11 - 3}
+        width={5}
+        height={7}
+        rx={1}
+        id={cursorId}
+        className="fill-cyan"
       />
-      <rect x={10} y={16 + 5 * 13} width={8} height={10} rx={2} id={cursorId} className="fill-cyan" />
     </g>
   );
 }
@@ -422,9 +591,12 @@ export function devIdle(prefix: string): gsap.core.Animation[] {
   const anims: gsap.core.Animation[] = [
     breathe(`${prefix}-dev`, 2),
     gsap.to(`#${prefix}-pc-led`, { opacity: 0.3, duration: 1.4, ease: 'sine.inOut', repeat: -1, yoyo: true }),
+    ...pcIdle(`${prefix}-pc`),
+    ...keyboardIdle(`${prefix}-kb`),
   ];
-  const cursor = document.getElementById(`${prefix}-cursor`);
-  if (cursor)
-    anims.push(gsap.to(cursor, { opacity: 0, duration: 0.5, ease: 'steps(1)', repeat: -1, yoyo: true }));
+  for (const blink of [`${prefix}-cursor`, `${prefix}-caret`]) {
+    const el = document.getElementById(blink);
+    if (el) anims.push(gsap.to(el, { opacity: 0, duration: 0.5, ease: 'steps(1)', repeat: -1, yoyo: true }));
+  }
   return anims;
 }

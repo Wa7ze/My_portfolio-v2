@@ -1,6 +1,8 @@
 import { gsap } from '../../lib/gsap';
 import { PAK, PakHead, pakIds } from '../pak/PakHead';
-import { MockupPage, TalkCloud } from '../parts/props';
+import { TalkCloud } from '../parts/props';
+import { DeskMic } from '../parts/devices';
+import { ProductWireframe } from '../parts/product';
 import { armSet, armTo } from '../lib/armSolver';
 import { handInit, handTo, setPose } from '../parts/rig';
 import {
@@ -11,8 +13,9 @@ import {
   devTargets,
   registerArms,
   DEV_DESK,
+  DEV_MAIN_SCREEN,
   DEV_MONITORS,
-  DEV_SCREEN,
+  DEV_SIDE_SCREEN,
   devIdle,
   DevRoomBg,
   DevRoomFg,
@@ -25,8 +28,10 @@ import type { StoryScene } from './types';
 
 /**
  * Section 3, "The update" (0.44–0.62), theme PURPLE.
- * The same room as Section 2 ("me"). Monitor 1: a video call with the client (Pak's head with glasses
- * + tie; this head stays on screen, off the line). Monitor 2: a mockup landing page. A large talking
+ * The same room as Section 2 ("me"), with meeting gear: a headset on my head (journey `gear`) and a
+ * desk microphone on a boom arm in front of me. Monitor 1: a video call with the client (Pak's head with glasses
+ * + tie; this head stays on screen, off the line). Monitor 2: the landing-page mockup (the wireframe
+ * of the finished product, parts/product.tsx). A large talking
  * cloud pops above the client's call, then a smaller one above my head.
  * Arms: while the client talks, my hand rests on the chin, listening; on my turn the open palm
  * gestures toward the mockup, then I count points on the fingers (1, 2, 3); then back to the chin.
@@ -34,11 +39,13 @@ import type { StoryScene } from './types';
 const ID = 's3';
 const RIG_ID = `${ID}-dev`;
 const MEET = 'meet';
-const BIG_CLOUD = { x: DEV_MONITORS.left.cx - 20, y: 392, w: 190, h: 84 };
+const BIG_CLOUD = { x: DEV_MONITORS.main.cx - 30, y: 352, w: 190, h: 84 };
+/** In front of my mouth (the head faces the viewer; the mic stands just to its right). */
+const MOUTH = { x: DEV_DOCK.x + 60, y: DEV_DOCK.y + 24 };
 const SMALL_CLOUD = { x: DEV_DOCK.x - 30, y: 366, w: 120, h: 62 };
 
 function MeetingScreen() {
-  const { w, h } = DEV_SCREEN;
+  const { w, h } = DEV_MAIN_SCREEN;
   return (
     <g>
       <rect width={w} height={h} className="fill-navy-900" />
@@ -74,6 +81,7 @@ export const s3Update: StoryScene = {
   range: [0.44, 0.62],
   theme: 'purple',
   role: 'dev',
+  gear: 'headset',
   dock: DEV_DOCK,
   head: { arrive: 0.462, depart: 0.572 },
   layers: {
@@ -85,8 +93,10 @@ export const s3Update: StoryScene = {
           theme="purple"
           skin="devMeeting"
           pose={DEV_BODY}
-          left={<MeetingScreen />}
-          right={<MockupPage w={DEV_SCREEN.w} h={DEV_SCREEN.h} />}
+          main={<MeetingScreen />}
+          side={<ProductWireframe w={DEV_SIDE_SCREEN.w} h={DEV_SIDE_SCREEN.h} />}
+          mainLight="purple"
+          onDesk={<DeskMic id={`${ID}-mic`} clampX={DEV_DOCK.x + 76} mouth={MOUTH} />}
         />
         <g data-focal transform={`translate(${BIG_CLOUD.x} ${BIG_CLOUD.y})`}>
           <g id={`${ID}-cloud-big-pop`} opacity={0}>

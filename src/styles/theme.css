@@ -57,6 +57,22 @@
   --color-story-ship: #ff3d55;
   --color-story-ship-deep: #8e1023;
   --color-story-gold: #ffcf5c;
+  /* Props (pass 6): satellite foil + solar cells, PC case, wires, RGB, the finished product. */
+  --color-story-foil: #d99a32;
+  --color-story-foil-deep: #9c6418;
+  --color-story-foil-hi: #ffd98a;
+  --color-story-cell: #1d3b80;
+  --color-story-cell-hi: #5d8ce0;
+  --color-story-case: #e9eef7;
+  --color-story-case-shade: #b7c3d8;
+  --color-story-metal: #8796b3;
+  --color-story-pcb: #121d36;
+  --color-story-wire: #1f2b47;
+  --color-story-wire-hi: #4b6091;
+  --color-story-rgb-pink: #ff4fd8;
+  --color-story-rgb-violet: #8a5bff;
+  --color-story-product-bg: #1b1442;
+  --color-story-product-violet: #5b3df0;
 
   /* Story scene themes (STORY.md "Scene color themes"), in order. Section 4's scene red is a deep
      crimson so the SHIP word stays the brightest red on screen. */

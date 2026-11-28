@@ -4,7 +4,7 @@ import { DESK_Y, FLOOR_Y, H } from '../world';
 
 /* Shared scene props. All coordinates are scene-local (1920×1080 stage). Colours are theme tokens. */
 
-type GlowColor = 'amber' | 'cyan' | 'green' | 'red' | 'white' | Theme;
+export type GlowColor = 'amber' | 'cyan' | 'green' | 'red' | 'white' | Theme;
 
 export function Glow({
   id,
@@ -69,84 +69,6 @@ export function Desk({ x1, x2, y = DESK_Y, id }: { x1: number; x2: number; y?: n
   );
 }
 
-/** A monitor on the desk. `children` draw in screen coordinates (0..w-16 × 0..h-16), clipped. */
-export function Monitor({
-  id,
-  cx,
-  top,
-  w,
-  h,
-  children,
-  light = 'cyan',
-}: {
-  id?: string;
-  cx: number;
-  top: number;
-  w: number;
-  h: number;
-  children?: ReactNode;
-  light?: GlowColor;
-}) {
-  const sx = cx - w / 2 + 8;
-  const sy = top + 8;
-  const sw = w - 16;
-  const sh = h - 16;
-  return (
-    <g id={id}>
-      {/* Screen light spilling onto the wall and desk. */}
-      <Glow cx={cx} cy={top + h / 2} rx={w * 0.95} ry={h * 1.1} color={light} opacity={0.35} />
-      <rect x={cx - 7} y={top + h} width={14} height={DESK_Y - top - h} className="fill-navy-600" />
-      <rect x={cx - 48} y={DESK_Y - 7} width={96} height={8} rx={4} className="fill-navy-600" />
-      <rect
-        x={cx - w / 2}
-        y={top}
-        width={w}
-        height={h}
-        rx={12}
-        className="fill-navy-800 stroke-cyan"
-        strokeOpacity={0.25}
-        strokeWidth={2}
-      />
-      <svg
-        id={id ? `${id}-screen` : undefined}
-        x={sx}
-        y={sy}
-        width={sw}
-        height={sh}
-        viewBox={`0 0 ${sw} ${sh}`}
-      >
-        <rect width={sw} height={sh} rx={6} fill="url(#story-screen)" />
-        {children}
-        <path
-          d={`M${sw * 0.55} 0 L${sw * 0.75} 0 L${sw * 0.35} ${sh} L${sw * 0.15} ${sh} Z`}
-          className="fill-ink"
-          fillOpacity={0.035}
-        />
-      </svg>
-    </g>
-  );
-}
-
-export function Keyboard({ cx, y = DESK_Y }: { cx: number; y?: number }) {
-  return (
-    <g>
-      <rect x={cx - 80} y={y - 10} width={160} height={12} rx={4} className="fill-navy-600" />
-      {Array.from({ length: 9 }, (_, i) => (
-        <rect
-          key={i}
-          x={cx - 70 + i * 16}
-          y={y - 8}
-          width={11}
-          height={4}
-          rx={1.5}
-          className="fill-cyan"
-          fillOpacity={0.3}
-        />
-      ))}
-    </g>
-  );
-}
-
 /** Lines of "code" for screens. */
 export function CodeLines({
   x = 14,
@@ -173,87 +95,6 @@ export function CodeLines({
           fillOpacity={color === 'ink' ? 0.35 : 0.6}
         />
       ))}
-    </g>
-  );
-}
-
-/** Placeholder landing page: navbar, hero block, button, cards. Drawn in a w×h box. */
-export function MockupPage({ w, h }: { w: number; h: number }) {
-  const pad = 12;
-  const cardW = (w - pad * 2 - 16) / 3;
-  return (
-    <g>
-      <rect x={0} y={0} width={w} height={22} className="fill-navy-950" fillOpacity={0.7} />
-      <circle cx={pad + 5} cy={11} r={5} className="fill-amber" />
-      {[0, 1, 2].map((i) => (
-        <rect
-          key={i}
-          x={w - pad - 34 - i * 40}
-          y={8}
-          width={30}
-          height={6}
-          rx={3}
-          className="fill-ink"
-          fillOpacity={0.35}
-        />
-      ))}
-      <rect
-        x={pad}
-        y={32}
-        width={w - pad * 2}
-        height={h * 0.36}
-        rx={8}
-        className="fill-cyan"
-        fillOpacity={0.14}
-      />
-      <rect x={pad + 14} y={46} width={w * 0.45} height={10} rx={5} className="fill-ink" fillOpacity={0.75} />
-      <rect x={pad + 14} y={63} width={w * 0.3} height={6} rx={3} className="fill-ink" fillOpacity={0.35} />
-      <rect x={pad + 14} y={78} width={58} height={16} rx={8} className="fill-amber" />
-      {[0, 1, 2].map((i) => (
-        <rect
-          key={i}
-          x={pad + i * (cardW + 8)}
-          y={32 + h * 0.36 + 10}
-          width={cardW}
-          height={h - (32 + h * 0.36 + 10) - pad}
-          rx={6}
-          className="fill-navy-600"
-        />
-      ))}
-    </g>
-  );
-}
-
-/** White PC case standing on the desk (Section 2–4). */
-export function PcCase({ x, w = 50, h = 120, ledId }: { x: number; w?: number; h?: number; ledId?: string }) {
-  const top = DESK_Y - h;
-  return (
-    <g>
-      <Glow cx={x + w / 2} cy={top + h / 2} rx={w * 1.4} ry={h * 0.9} color="white" opacity={0.25} />
-      <rect x={x} y={top} width={w} height={h} rx={10} className="fill-ink" />
-      <rect x={x} y={top} width={w} height={h} rx={10} fill="url(#story-shade-side)" />
-      <rect
-        x={x + 12}
-        y={top + 16}
-        width={w - 24}
-        height={h * 0.45}
-        rx={6}
-        className="fill-navy-800"
-        fillOpacity={0.12}
-      />
-      {Array.from({ length: 5 }, (_, i) => (
-        <rect
-          key={i}
-          x={x + 18}
-          y={top + h * 0.62 + i * 9}
-          width={w - 36}
-          height={3}
-          rx={1.5}
-          className="fill-navy-700"
-          fillOpacity={0.25}
-        />
-      ))}
-      <circle id={ledId} cx={x + w / 2} cy={top + 30} r={4.5} className="fill-cyan" />
     </g>
   );
 }
@@ -292,29 +133,6 @@ export function Bulb({
       <g id={`${idPrefix}-glow`}>
         <Glow cx={x} cy={y} rx={110} color="amber" opacity={0.9 * k} />
       </g>
-    </g>
-  );
-}
-
-/** Satellite dish on a short mast (mounted on the floor slab between storeys), dish facing up. */
-export function Satellite({ x, y, lightId }: { x: number; y: number; lightId?: string }) {
-  return (
-    <g>
-      <rect x={x - 5} y={y + 16} width={10} height={60} className="fill-navy-600" />
-      <rect x={x - 30} y={y + 72} width={60} height={10} rx={4} className="fill-navy-600" />
-      <g transform={`rotate(-24 ${x} ${y})`}>
-        <path
-          d={`M${x - 56} ${y - 6} Q${x} ${y + 52} ${x + 56} ${y - 6} Z`}
-          className="fill-navy-600 stroke-cyan"
-          strokeOpacity={0.35}
-          strokeWidth={2}
-        />
-        <path d={`M${x - 56} ${y - 6} Q${x} ${y + 52} ${x + 56} ${y - 6} Z`} fill="url(#story-shade)" />
-        <path d={`M${x} ${y + 16} L${x} ${y - 34}`} className="stroke-navy-600" strokeWidth={4} />
-        <circle cx={x} cy={y - 36} r={7} className="fill-cyan" />
-      </g>
-      <Glow cx={x - 15} cy={y - 33} rx={44} color="cyan" opacity={0.6} />
-      <circle id={lightId} cx={x + 10} cy={y + 30} r={4} className="fill-err" />
     </g>
   );
 }

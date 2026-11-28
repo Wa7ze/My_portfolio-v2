@@ -14,62 +14,267 @@ legacy story inputs live in docs/STORY_DEV.md: read both before working on a sce
 - Never run git commit or push unless I explicitly tell you to.
 - Never overwrite or restructure this file. Put implementation notes in docs/STORY_DEV.md.
 - Before writing code, enter plan mode and show me the plan for the scenes.
-- Build all sections as placeholders, then stop for my review. We refine them one section at a time.
+- We refine the story one section at a time; stop for my review after each requested change.
+
+## Layout (mandatory)
+- The story flows VERTICALLY, top to bottom. Scenes are stacked down the page and the camera pans
+  DOWN as the user scrolls. Never horizontal.
+- Desktop: the site content sits in the LEFT column (about 55 to 60% of the width). The story's
+  focal area is the RIGHT side of the viewport.
+- The MAIN POINT of every scene (the character, the key object, the key action) must always be fully
+  visible in the right area, never hidden under the content.
+- Secondary scene elements (room walls, floor, background props, glow) may extend under the content
+  panels, where they show through dimmed by the panel blur.
+- Travelling (Pak's head on the guiding line, the shock, the signal, the zip) uses the WHOLE width of
+  the site and does NOT avoid the content: it freely crosses under the content column.
+- Nothing may go out of bounds: every travelling element and the guiding line stay fully inside the
+  viewport horizontally, with a safe margin (about 4% of the viewport width) from both edges.
+- RTL (Arabic): mirror the layout (content on the right, story focal area on the left).
+- Mobile and tablet (below 1024px): content full width; the story plays behind it at reduced opacity,
+  with focal points placed in the gaps between content blocks where possible.
+- Site header: the brand text at the top left is "Life of a Request" (Arabic: "حياة طلب"), mirrored to
+  the top right in RTL.
+
+## Characters (mandatory)
+- Bodies must look HUMAN, not bulky or boxy: stylized flat-illustration people with natural
+  proportions. Shoulders, a torso that tapers to the waist, a short neck stub where the head lands,
+  arms with elbows and hands (simple hands with a visible thumb), legs with knees, and feet/shoes.
+- Bodies are built from jointed parts (upper arm, forearm, hand, thigh, shin) so poses can be animated
+  at the joints, not as one rigid shape.
+- Clothes define the role:
+  - client = shirt, tie and trousers;
+  - server person = plain casual clothes, no accessories;
+  - developer at the desk (Sections 2 and 4) = BLACK ON BLACK: black t-shirt and black shorts
+    (distinguished by subtle charcoal shading, seams and folds, not flat black);
+  - developer in the meeting (Section 3) = a suit jacket, shirt and tie on top, but RED SHORTS WITH A
+    HEART PATTERN underneath (the classic video-call joke). The shorts must be clearly visible to
+    the viewer (show the legs under or beside the desk), while the camera on the meeting monitor
+    would only see the suit.
+
+## Body and clothing detail (mandatory)
+The bodies must NOT look like simple shapes stacked on top of each other. They are illustrated
+characters with real detail, in a clean flat-illustration style:
+- Anatomy: a smooth, continuous silhouette, with limbs that flow into the torso instead of overlapping
+  blocks. Shaped torso (chest, waist, hips), shoulder caps, tapering arms and legs, defined knees
+  and elbows, and hands with four fingers and a thumb, knuckle hints and proper wrist joints.
+- Shading: two-tone cel shading on every part (base plus shadow), consistent with the scene's light
+  direction, soft ambient-occlusion shadows where limbs and clothes overlap, and a subtle rim light
+  in the scene's theme color.
+- Clothing detail: collars, plackets and buttons on shirts, cuffs, seams, pockets, belt and buckle,
+  a tie knot and tie tip, a suit jacket with lapels and buttons, t-shirt hems and sleeve edges, and
+  shorts with a waistband and hem. Fabric folds and wrinkles where clothes bend (elbows, waist,
+  knees, the lap when sitting).
+- Shoes: soles, laces or straps, and toe shape. Sitting characters' feet rest on the floor naturally.
+- Clothes deform with the pose: sleeves and trouser legs follow the joints (no rigid tubes).
+- Poses must read clearly in silhouette and have weight: sitting bodies sink into the chair, standing
+  bodies have a slight hip shift, idle breathing on the torso.
+
+## Arms and limbs (mandatory, all characters)
+SUBTLE and HUMAN. Less is more: real people barely move their arms. No big, theatrical gestures.
+
+Anatomy (the limbs must be respected at all times):
+- Each arm is a real chain: shoulder > upper arm > elbow > forearm > wrist > hand, with FIXED bone
+  lengths. Limbs never stretch, shrink, detach, float, or bend in impossible directions.
+- Elbows bend only one way, within a natural range (about 0 to 145 degrees). Shoulders and wrists
+  have natural rotation limits. Arms never pass through the torso, the desk or the head.
+- Use 2-bone inverse kinematics: animate the HAND toward a target (keyboard, laptop, chin, the back
+  of the head, the SHIP word) and let IK solve the shoulder and elbow angles. Never animate joints
+  independently in ways that break the chain.
+- Shoulders stay attached to the torso and move with it (breathing, leaning).
+- Depth order (layering) is fixed per arm, as seen in the 2D view: the RIGHT arm is the near arm and
+  is always drawn IN FRONT of the head and torso; the LEFT arm is the far arm and is always drawn
+  BEHIND the head and torso. So when the right hand is raised to the head it covers part of the head,
+  and when the left hand is raised it goes behind the head (only the fingers peek out where they
+  would be visible). "Right" and "left" mean the right and left side of the screen; in mirrored
+  (RTL) scenes the order flips with the mirror.
+- The legs follow the same rule: the near leg in front of the chair and desk edge where appropriate,
+  the far leg behind.
+- Hands that touch something (keys, laptop, chin, head) stay in contact with it while that thing moves.
+
+Motion:
+- Small amplitudes: idle motion is a few degrees or a few pixels (a slight finger tap, a tiny shift of
+  weight, a slow wrist turn). Gestures are short and modest.
+- Slow, natural timing with soft eases (sine.inOut, power1/power2). No snappy back.out on limbs except
+  the SHIP slam.
+- Overlapping action, gently: the shoulder starts the move, the elbow follows, the hand settles last.
+- At most ONE small gesture per character per scene (listed in the scene map). The rest of the time
+  the arms rest naturally with only idle motion.
+- When a body is waiting without a head, the arms rest in a relaxed neutral pose.
 
 ## Architecture (mandatory)
 - Use the existing StoryStage (fixed full-viewport layer behind content), master timeline,
   ?debug overlay and scenes/ registry.
 - Each section's tweens are added to the master timeline at its progress range
   (timeline duration normalized to 1, position = section start).
-- Every animated property is driven ONLY by the scrubbed timeline, so scrolling backwards
-  rewinds everything perfectly.
-- Exception: the intro (Section 0, part A) is its own time-based timeline on load. Scroll is locked
+- Story motion (camera, travelling, poses) is driven by the scrubbed timeline, so scrolling backwards
+  rewinds it perfectly.
+- Exception 1: the intro (Section 0, part A) is its own time-based timeline on load. Scroll is locked
   with lenis.stop() during the intro and released with lenis.start(); any scroll attempt skips to
   the end of the intro.
-- Idle micro-motion (breathing, blinking LEDs, screen flicker) uses separate looping tweens,
-  independent of scroll.
+- SMOOTHED SCRUB (mandatory): the timeline must NOT be locked 1:1 to the scroll position
+  (no `scrub: true`). Use a numeric scrub (`scrub: <seconds>`) so each scroll input plays a short,
+  smooth run of frames that eases toward the new scroll position: never jumpy, never sped up, never
+  laggy. Tune it together with Lenis (lerp/duration) so the two smoothings
+  don't stack into a delayed, floaty feel. Make the value a single constant
+  (STORY_SCRUB_SMOOTHING) and add a live slider for it, plus one for the Lenis lerp, to the ?debug
+  overlay so I can find the best feel myself. Report the values you settled on.
+- PACING (mandatory): the story must play SLOWLY and calmly. The current speed is far too fast:
+  cut the amount of animation per scroll input to roughly a third.
+  - Each story section gets at least about 2 viewport heights of scroll. If the page content is too
+    short for that, add vertical breathing room between content sections (or pin a section while
+    its scene plays) instead of speeding the story up. Propose the approach in plan mode.
+  - The head's travel between bodies, and every flight, takes at least about 1 viewport height of
+    scroll. Nothing crosses the screen in one or two wheel steps.
+  - Keep the smoothed scrub moderate (start around 1.2 to 1.5) so motion glides without lagging.
+  - Each beat must have enough scroll distance to read clearly. The SHIP slam is the only quick
+    moment, and even it should read clearly, not blink past.
+- Everything, including bursts, flashes, shockwaves, confetti and shakes, stays on the scrubbed
+  timeline, so scrolling back rewinds it and scrolling forward replays it.
+- Idle micro-motion (breathing, blinking LEDs, screen flicker, arm idles) uses separate looping
+  tweens, independent of scroll.
 - Scenes are SVG components, one file per section, sharing one viewBox with
   preserveAspectRatio="xMidYMid slice". Each scene has 3 parallax groups
   (background, midground, foreground).
 - Animate only transforms and opacity. Use SVG glow filters sparingly (prefer pre-blurred glow shapes).
   Target 60fps on a mid-range laptop and phone.
-- Respect prefers-reduced-motion with gsap.matchMedia: show static key frames instead.
+- Respect prefers-reduced-motion with gsap.matchMedia: show static key frames instead, and skip
+  bursts, flashes and shakes.
 - Adding or replacing a section = one scene file + one entry in the scene map.
 
-## Pak's head: the core loop
-- The head always follows this cycle: BODY > LINE > BODY > LINE ... smoothly, across every section.
-  At the end of each section the head lifts out of its current body, flies up to the guiding line,
-  travels along it, then leaves the line and lands on the body in the next section.
-- The guiding line: one continuous SVG `<path id="guide-line">` spanning the whole story.
-  Reuse the visual style of the legacy request path (docs/STORY_DEV.md): dashed ahead of Pak,
-  solid and glowing on the part already travelled. The head travels along it with MotionPathPlugin
-  (path: "#guide-line", align, autoRotate with a small max tilt, start/end values per segment).
+## Pak's head and the guiding line: the core loop
+- The guiding line: one continuous SVG `<path id="guide-line">` spanning the whole story, and it
+  passes EXACTLY THROUGH the neck point of every body (the spot where the head sits).
+- The head is ALWAYS on the guiding line. It never leaves it. At each body the head decelerates
+  smoothly as it approaches the neck point, stops there and lands (squash-and-stretch, small settle
+  bounce), stays for the scene, then does an anticipation dip and accelerates off along the line
+  toward the next body.
+- So the cycle is: travelling on the line > stopping on a body (still on the line) > travelling on
+  the line > ... across every section.
+- The line is smooth and wide: flowing curves built from a few control points (Catmull-Rom or cubic
+  Bezier), large sweeping arcs across the whole site width, NO sharp angles or tight zigzags.
+  It stays inside the viewport margins and freely crosses under the content.
+- Style: reuse the legacy request path look (docs/STORY_DEV.md): dashed ahead of Pak, solid and
+  glowing on the part already travelled. The line takes the color of the scene it is in.
+- The head travels with MotionPathPlugin (path: "#guide-line", align, autoRotate with a small max tilt,
+  start/end values per segment). While travelling it uses the legacy "traveling" mood, with squash and
+  stretch when scroll speed is high.
 - Accessories belong to the role, not the head: glasses appear when the head lands on a client body
   and disappear when it leaves. The tie is part of the client body.
-- Landings get squash-and-stretch and a small settle bounce. Take-offs get anticipation (a small dip first).
+- The Section 3 meeting head is the only exception: it stays on the meeting screen, off the line.
 
-## Flying objects: swerve motion
-- The electric shock (Section 0), the signal (Section 1) and the zip file (Section 4 to 5)
-  do NOT follow the guiding line, and draw NO path or trail line.
-- Utility `swervePath(source, target, seed)`: generates a path string from a seeded PRNG
-  (e.g. mulberry32) with perpendicular left/right offsets whose amplitude tapers to 0 at both ends,
-  so objects leave and land exactly on their points.
-- These objects use MotionPathPlugin on that generated path, which is NEVER rendered.
-- Fixed seed per object: the motion looks random but is identical every time and replays exactly
+## Travelling objects
+Each travelling object has its own kind of motion. None of them follow Pak's guiding line.
+
+### The electric shock (Section 0): through wires
+- Visible WIRES are already placed in the scene from the start: they run from the client's monitor
+  (out of its back, down the desk, along the floor/wall) up to the satellite. The wires are routed
+  cleanly and neatly, like real cable runs: straight segments with rounded corners, held by small
+  clips, running in parallel where they share a path. They are part of the scenery at all times.
+- The shock travels THROUGH the wire like real electricity: a bright, hot-white core with a theme-blue
+  glow racing along the wire, with a flickering, crackling head, tiny arcs that jump off the wire at
+  the corners and clips, and a glow wake that lights the wire behind it and then fades back to dark.
+  The motion is fast with irregular surges (brief stutters and bursts), not a smooth glide.
+- When the shock reaches the satellite, the satellite lights up (see Section 0).
+
+### The signal (Section 1): a curved transmission
+- The signal travels from the satellite to the server along ONE SMOOTH CURVED ARC (a clean
+  parabola-like curve), NOT a swerve. It looks the way signals are usually drawn: a pulse moving
+  along the arc, emitting concentric wave arcs (radio-wave rings) as it goes, with a faint dotted
+  or dashed arc that appears just ahead of it and fades behind it.
+- It may cross under the content but stays inside the viewport margins.
+
+### The zip file (Section 4 to 5): swerve motion
+- The zip file draws NO path or trail line.
+- Its flight is SMOOTH and WIDE, like a paper plane gliding: a few broad swerves (2 to 4), with
+  large amplitude (up to about 40% of the viewport width), built from smooth cubic curves through a
+  small number of control points. NO tight or sharp angles, no jitter.
+- It uses the whole site width and may cross under the content, but always stays inside the
+  viewport margins (clamp the control points).
+- The zip banks gently into each turn (slight rotation following the curve) and eases out of
+  its launch and into its landing.
+- Utility `swervePath(source, target, seed)`: generates the path from a seeded PRNG (e.g. mulberry32);
+  the swerve amplitude tapers to 0 at both ends so objects leave and land exactly on their points.
+  The path is NEVER rendered.
+- Fixed seed: the motion looks random but is identical every time and replays exactly
   on reverse scroll.
+
+## Props and equipment detail (mandatory)
+Props must be as detailed as the characters (same cel-shaded flat-illustration style).
+
+### Monitors (every desk)
+- Real monitors: thin bezels, a visible stand (neck and base), a cable running from the back,
+  a power LED, a subtle screen glare, and screen content that glows onto the desk and the character.
+- Developer desk (Sections 2 to 4): ONE MAIN monitor (larger, centered in front of the developer)
+  and ONE SECONDARY monitor (slightly smaller, angled a little, to the side).
+- Screen content per scene: Section 2 main = code editor with syntax-colored lines, secondary =
+  docs or a terminal; Section 3 = video call and mockup (see Section 3); Section 4 = see "The finished
+  product".
+- The client's monitor (Sections 0 and 5) gets the same level of detail.
+
+### The PC (Sections 2 to 4)
+- A BIGGER white tower case standing on the desk, with a tempered-glass side panel showing realistic
+  components: motherboard, CPU with a tower cooler and its fan, RAM sticks, a GPU with its fans,
+  case fans on the front and side, a PSU shroud at the bottom, and neatly routed cables inside.
+- The fans spin (idle loop), with subtle RGB lighting inside the case.
+
+### The keyboard (Sections 2 to 4)
+- A mechanical gaming keyboard with individual keycaps and per-key RGB lighting that runs a slow
+  rainbow wave (idle loop). A gaming mouse on a mouse pad next to it.
+
+### The satellite (Sections 0 and 1)
+- A detailed satellite: a main body with a foil-textured surface, two solar-panel wings with a cell
+  grid, a dish antenna, a smaller antenna/feed horn, struts, and a blinking status light.
+- It floats with a slow drift and a slight rotation. When the shock arrives it powers up: the
+  panels glint, the status light turns on, and the dish glows, ready to send the signal.
+
+### Meeting gear (Section 3)
+- The developer wears a HEADSET (over-ear headphones, no boom mic).
+- A SEPARATE microphone stands on the desk (on a small stand or boom arm, with a pop filter),
+  positioned in front of the developer, as if he is speaking into it.
+
+## The finished product (mandatory continuity)
+- The mockup on the secondary monitor in Section 3 (wireframe: navbar, hero block, button, cards)
+  becomes the FINISHED PRODUCT: a polished, colorful, real-looking version of that same landing
+  page (same layout, now with real colors, images, text lines and a styled button).
+- After the SHIP slam, BOTH developer monitors show the finished product prominently (the main
+  monitor large and centered), with a "SHIPPED" check badge on it. It should be the obvious focus
+  of the moment.
+- In Section 5, when the zip lands on the client's screen, it opens into the EXACT SAME finished
+  product (identical design), so the viewer recognizes it as the thing that was shipped.
+- Build the finished product as one shared component used by both scenes so they always match.
+
+## Scene color themes (mandatory)
+Each section has its own color theme, in this order:
+
+| Section | Theme  | Accent (suggested) |
+| ------- | ------ | ------------------ |
+| 0       | Blue   | #3D8BFF            |
+| 1       | Green  | #3DDC84            |
+| 2       | Orange | #FF8A3D            |
+| 3       | Purple | #A66BFF            |
+| 4       | Red    | #FF4D5E            |
+| 5       | Yellow | #FFD447            |
+
+- The theme tints the scene's background gradient (a deep, dark version of the hue over the navy
+  base), its key light and glows, its accents, and the guiding line segment in that scene.
+- Themes CROSS-FADE smoothly between sections as the user scrolls (no hard cuts).
+- The site content panels keep their own styling and must stay readable on every theme.
+- Story objects keep their own colors where they matter (the amber bulb, the green server LEDs,
+  the red SHIP word). In Section 4, make the scene's red a deep crimson so the SHIP word is always
+  the brightest, most saturated red on screen.
 
 ## Art direction (placeholders must still look intentional)
 - Style: flat vector illustration with depth. Rounded shapes, soft gradients, no pure black, no plain grey.
-- Palette: deep navy night background (#0B1426 to #16233F), warm amber key light from the bulb (#FFB547),
-  cyan/teal electric accents (#3DE0FF), soft white highlights. Subtle film grain overlay.
+- Base: deep navy night background (#0B1426 to #16233F) under the scene themes, soft white highlights,
+  subtle film grain overlay.
 - Lighting: every scene has a light source with soft glows and contact shadows.
 - Motion: anticipation, overshoot and follow-through (back.out, power3.inOut). Nothing linear.
   This overrides the `ease: 'none'` advice in the scene template: positions on the master timeline
   map to scroll, but each individual tween inside a section uses a real ease.
 - Pak's head is the legacy Pak mascot: port legacy/lib/scene/pak/pak_painter.dart to an SVG
-  component (PakHead) with the same look. It must support accessories (glasses) and effects
-  (exclamation mark pop, nod, talking, happy/satisfied expression). Reuse the legacy moods where they
-  fit (e.g. traveling, fast squash and stretch while on the line).
+  component (PakHead) with the same look. It must support accessories (glasses) and expressions
+  (focused, surprised, talking, determined, relieved, happy/satisfied) and effects (exclamation mark
+  pop, nod). Reuse the legacy moods where they fit.
 - Legacy WIP scenes in ../My_portfolio (hero_desk_scene.dart, server_room_scene.dart,
   dev_desk_scene.dart) are references for Sections 0 to 2: port their ideas, but this spec wins
   wherever they differ.
@@ -79,65 +284,132 @@ legacy story inputs live in docs/STORY_DEV.md: read both before working on a sce
 
 ## Scene map
 
-### Section 0: "The idea" (intro + progress 0.00 to 0.12)
+### Section 0: "The idea" (intro + progress 0.00 to 0.12), theme: BLUE
 A. On load (time-based, ~3s, skippable by scrolling):
 - Black screen, a bulb flickers off/on then lights up gradually; amber glow blooms outward.
 - Camera zooms out: the bulb is floating above the CLIENT's head.
 - Client: headless body wearing a tie, sitting at a desk with ONE monitor.
   Pak's head is on the body, wearing glasses.
+- Arms: one hand rests on the chin, thinking, the other on the desk. When the bulb lights up, the
+  chin hand lifts a few centimeters with the index finger slightly raised (a small "aha"), then
+  settles back onto the desk.
 - As the zoom finishes, the site content fades/slides in on top.
 
 B. On scroll:
-- Pak's head lifts out of the client body and flies up to the guiding line.
-- An electric shock leaves the client's monitor and swerves (swerve motion) to a satellite.
+- Pak's head accelerates off the client body along the guiding line; the client's arms drop into
+  a relaxed pose.
+- An electric shock leaves the client's monitor and races through the already-placed wires to the
+  satellite (see "Travelling objects"). The satellite powers up when it arrives.
 - Ends with the shock reaching the satellite and the head travelling on the line.
 
-### Section 1: "Received" (0.12 to 0.28)
+### Section 1: "Received" (0.12 to 0.28), theme: GREEN
 - A server room: one server with 4 ports whose LEDs blink green.
-- The signal leaves the satellite and swerves to the server; the ports flash on arrival.
-- A headless body (no accessories) stands next to the server holding a laptop.
-- Pak's head leaves the line and lands on the body, an exclamation mark pops from the head, the head nods.
-- Continuing to scroll: the head lifts out and returns to the line.
+- The signal leaves the satellite's dish and travels along a smooth curved arc to the server, with
+  radio-wave rings (see "Travelling objects"); the ports flash on arrival.
+- A headless body (no accessories) stands next to the server, holding a laptop on one forearm.
+- Pak's head arrives along the line and lands on the body, an exclamation mark pops from the head,
+  the head nods.
+- Arms: the laptop rests on one forearm, the other hand types slowly. When the exclamation pops,
+  the typing hand pauses and lifts slightly off the keys (a small surprised pause), then resumes typing.
+- Continuing to scroll: the head accelerates off along the line.
 
-### Section 2: "Development" (0.28 to 0.44)
-- A desk with 2 monitors and a white PC case sitting on the desk.
-- A headless body in a t-shirt and shorts sits at the desk: one hand on the keyboard,
-  the other hand on its head, scratching.
-- Pak's head leaves the line and lands on that body.
-- Continuing to scroll: the head lifts out and returns to the line.
+### Section 2: "Development" (0.28 to 0.44), theme: ORANGE
+- A desk with a main monitor and a slightly smaller secondary monitor, a big white glass-panel PC
+  tower on the desk, and an RGB gaming keyboard and mouse (see "Props and equipment detail").
+- A headless body in a black t-shirt and black shorts (black on black) sits at the desk.
+- Pak's head arrives along the line and lands on that body.
+- Arms: one hand on the keyboard with small, occasional finger taps; the other hand on the side of
+  the head, scratching with a slow, small back-and-forth of the fingers (the elbow stays still).
+- Continuing to scroll: the head accelerates off along the line.
 
-### Section 3: "The update" (0.44 to 0.62)
-- A room identical to Section 2 (reuse its scene: desk, 2 monitors, white PC case, developer body).
+### Section 3: "The update" (0.44 to 0.62), theme: PURPLE
+- A room identical to Section 2 (reuse its scene: desk, main and secondary monitors, PC, RGB keyboard).
   This is "me".
-- My head leaves the line and lands on the developer body.
+- Meeting gear: the developer wears a headset, and a separate microphone stands on the desk in front
+  of him.
+- The developer body here wears a suit jacket, shirt and tie on top and red heart-pattern shorts
+  underneath, with the shorts clearly visible to the viewer.
+- My head arrives along the line and lands on the developer body.
 - Monitor 1: a video meeting. The client is on the call: Pak's head with glasses and the tie visible.
   This meeting head STAYS on the screen; it never flies.
 - Monitor 2: a mockup landing page (placeholder layout: navbar, hero block, button, cards).
 - A talking cloud pops in above the client on the meeting screen (larger),
   and a smaller talking cloud pops in above my head. Both pop with scale overshoot.
-- Continuing to scroll: only MY head lifts out and returns to the line.
+- Arms: both forearms rest on the desk. While my cloud is showing, one hand turns palm-up slightly
+  toward the mockup monitor (a small explaining gesture), then returns to rest.
+- Continuing to scroll: only MY head accelerates off along the line.
 
-### Section 4: "Ship it" (0.62 to 0.80)
-- My head leaves the line and lands on the developer body at the desk, finishing the request.
+### Section 4: "Ship it" (0.62 to 0.80), theme: RED
+- My head arrives along the line and lands on the developer body at the desk, finishing the request.
+  The developer is back in black on black (black t-shirt and black shorts).
 - A big button on the desk: the button IS the word "SHIP" in red (no separate button shape).
-- My hand presses down on the word itself; the word squishes slightly while pressed
-  (e.g. scaleY ~0.85, scaleX ~1.05, then a small rebound).
-- A zip file icon launches from the button and swerves toward Section 5.
-- Continuing to scroll: my head lifts out and returns to the line.
+  The letters have visible 3D depth (an extruded darker-red side), so a press visibly pushes them
+  down into their own depth, not just a scale change.
+- The press is the emotional peak of the story: "YES, I finally finished". It must feel alive,
+  not static. Play it as beats:
+  1. Tension (scrubbed): the body leans forward a little, the pressing hand lifts a short distance
+     above the word (a natural reach, elbow bent, obeying the arm rules), fingers slightly tense with
+     a very faint tremble, the other forearm resting on the desk. Pak's face focused and determined.
+     The SHIP letters pulse like a heartbeat with a growing glow, tiny sparks crackle around them,
+     and the rest of the scene dims slightly, like a spotlight on the button.
+  2. Slam (a SHORT progress range, so one scroll input plays it as a fast, smooth burst):
+     the hand lifts a little (anticipation), then drives down with speed lines. On impact: a 1 to 2
+     frame white impact flash, the letters sink into their depth and squish hard (around scaleY 0.7,
+     scaleX 1.15) with a jelly ripple running from S to P, two shockwave rings on the desk, a burst of
+     confetti and sparks in red, white and gold, a short camera punch-in with a shake of the desk and
+     monitors, and both monitors switch to the FINISHED PRODUCT with a "SHIPPED" check badge
+     (see "The finished product"), the main monitor glowing as the focus of the moment.
+  3. Release: the letters spring back one by one with an elastic overshoot
+     and a playful little wave, then settle. A small puff pops from the top of the button and the zip
+     file launches out of it, gliding (swerve motion) toward Section 5.
+  4. Relief (scrubbed, the LAST beat of the scene, after the zip has launched): Pak's face changes
+     to a relieved expression and he exhales (head dips slightly, then rises). Then, slowly and
+     calmly, the body leans WAY back in the chair (torso tilts back, the chair tips slightly, legs
+     stretch out) while both arms rise naturally (elbows out wide, obeying the arm rules) and the
+     hands settle behind the BACK OF THE HEAD, fingers interlaced: the classic "finally relaxed"
+     pose (NOT behind the back or the torso). The hands stay in contact with the back of the head as
+     it leans. The SHIP glow calms to a soft, steady light.
+- The scene ENDS on this relaxed pose with the relief expression, held for a good stretch of scroll.
+  Nothing else happens in Section 4 after it.
+- Only at the very end of the section does my head move on along the line. The body keeps the
+  relaxed pose (hands stay where the back of the head was) as the head leaves.
 
-### Section 5: "Delivered" (0.80 to 1.00)
+### Section 5: "Delivered" (0.80 to 1.00), theme: YELLOW
 - The client at his computer: same client as Section 0 (headless body with tie, one monitor).
-- Pak's head leaves the line and lands on the client body; the glasses appear.
-- The zip file swerves in and lands on the client's computer screen.
-- An animated expression of satisfaction plays on the client's face
-  (swap to pak_head_happy.png if provided; otherwise animate a smile overlay plus a small happy bounce).
+- Pak's head arrives along the line and lands on the client body; the glasses appear.
+- The zip file glides in (swerve motion) and lands on the client's computer screen with a soft
+  glow pop, then opens into the finished product: the exact same design shown on the developer's
+  monitors in Section 4.
+- Pak plays an animated expression of satisfaction (happy/satisfied expression plus a small happy
+  bounce).
+- Arms: when the zip lands, one hand gives a small, calm thumbs up at chest height, the other stays
+  on the desk. It must be a TRUE thumbs up: the hand closed in a fist, the thumb pointing STRAIGHT UP
+  (vertical), the curled fingers facing the viewer or sideways, the forearm roughly vertical.
+  NOT a sideways thumb.
 - The final frame holds at progress 1.0. The end.
 
 ## Verify before handing back
 - Run the site and capture screenshots of the intro mid-way and at progress
   0.0, 0.06, 0.12, 0.20, 0.28, 0.36, 0.44, 0.53, 0.62, 0.71, 0.80, 0.90, 1.0.
+- Capture close-ups of the arms in every section and of each SHIP beat (including mid-slam and the
+  final relaxed pose). Check every arm: fixed bone lengths, elbows bending the right way, hands
+  attached and in contact with what they touch, nothing passing through the body or the desk,
+  right arm in front of the head, left arm behind it, and the thumbs up pointing straight up.
+- Capture a full-body close-up of every character to check clothing and body detail.
+- Capture close-ups of the props: the wires and the shock mid-travel, the satellite, the signal arc,
+  both developer monitors, the PC's glass panel, the RGB keyboard, the headset and desk mic, and the
+  finished product on the developer's main monitor and on the client's screen side by side
+  (they must match).
+- Check pacing: no element crosses the screen in one or two wheel steps, and each section takes at
+  least about 2 viewport heights of scroll.
 - Scrub the ?debug overlay slider forward and backward through every section transition, with
-  ScrollTrigger markers on, and confirm the head is never in two places (except the meeting head
-  in Section 3), never pops, and the swerving objects replay identically.
+  ScrollTrigger markers on, and confirm:
+  - the head is always on the guiding line, stops exactly at each neck point, and is never in two
+    places (except the meeting head in Section 3);
+  - the line and all flights are smooth (no sharp corners), wide, and never leave the viewport margins;
+  - the swerving objects and all bursts replay identically in both scroll directions;
+  - one normal mouse-wheel step and one trackpad swipe each play a smooth run of frames, with no
+    jumps, no sped-up motion and no noticeable delay;
+  - the theme colors cross-fade in order: blue, green, orange, purple, red, yellow.
 - Critique each screenshot against this spec and the art direction. Fix issues,
   then show me the final screenshots.

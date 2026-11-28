@@ -208,16 +208,71 @@ const bootDone = (page) =>
   const at = await page.evaluate(() => ({ cx: innerWidth * 0.3, cy: innerHeight * 0.5 }));
   check('ink: found an empty area', gap);
 
-  // Moving trail: a sweep, then frames at ~0.2s, 0.6s, 0.9s.
-  await mouse.move(200, 300);
-  for (let i = 0; i <= 30; i++) await mouse.move(200 + i * 25, 300 + Math.sin(i / 4) * 80);
+  // Moving trail (35% at its brightest; 0.25s, then a 0.2s fade). Playwright's mouse is too slow for a
+  // 0.45s trail, so the sweep is played in the page as real pointer events (~8ms per point).
+  const sweep = (pts, buttons = 0) =>
+    page.evaluate(
+      async ({ pts: all, buttons: b }) => {
+        const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+        for (const [x, y] of all) {
+          (document.elementFromPoint(x, y) ?? document.body).dispatchEvent(
+            new PointerEvent('pointermove', {
+              bubbles: true,
+              composed: true,
+              clientX: x,
+              clientY: y,
+              pointerType: 'mouse',
+              isPrimary: true,
+              pointerId: 1,
+              button: -1,
+              buttons: b,
+            }),
+          );
+          await wait(8);
+        }
+      },
+      { pts, buttons },
+    );
+  // Max alpha + lit pixel count on the canvas, away from the cursor node at (px, py).
+  const trailStats = (px, py) =>
+    page.evaluate(
+      ({ px: x0, py: y0 }) => {
+        const c = document.querySelector('canvas');
+        const { width: w, height: h } = c;
+        const d = c.getContext('2d').getImageData(0, 0, w, h).data;
+        const dpr = w / innerWidth;
+        let max = 0;
+        let k = 0;
+        for (let y = 0; y < h; y += 2)
+          for (let x = 0; x < w; x += 2) {
+            const ex = x / dpr - x0;
+            const ey = y / dpr - y0;
+            if (ex * ex + ey * ey < 24 * 24) continue;
+            const a = d[(y * w + x) * 4 + 3];
+            if (a > 8) k++;
+            max = Math.max(max, a);
+          }
+        return { max: max / 255, k };
+      },
+      { px, py },
+    );
+  const trailPts = Array.from({ length: 31 }, (_, i) => [200 + i * 25, 300 + Math.sin(i / 4) * 80]);
+  const tailEnd = trailPts[trailPts.length - 1];
+  await sweep(trailPts);
   const t0 = Date.now();
-  await page.waitForTimeout(150);
-  await frame('trail-0.2s');
-  await page.waitForTimeout(Math.max(0, 600 - (Date.now() - t0)));
-  await frame('trail-0.6s');
-  await page.waitForTimeout(Math.max(0, 950 - (Date.now() - t0)));
-  await frame('trail-0.9s-gone');
+  const tA = await trailStats(...tailEnd);
+  await frame('trail-0.1s');
+  check(
+    'ink: the moving trail is faint (peak alpha <= 0.35)',
+    tA.k > 0 && tA.max <= 0.36,
+    `peak=${tA.max.toFixed(2)} pixels=${tA.k}`,
+  );
+  await page.waitForTimeout(Math.max(0, 330 - (Date.now() - t0)));
+  await frame('trail-0.35s');
+  await page.waitForTimeout(Math.max(0, 560 - (Date.now() - t0)));
+  const tC = await trailStats(...tailEnd);
+  await frame('trail-0.55s-gone');
+  check('ink: the moving trail is gone after ~0.45s', tC.k === 0, `pixels=${tC.k}`);
 
   // Drawing: a face (head circle, two eyes, a smile) on empty space.
   const { cx, cy } = at;
@@ -353,12 +408,11 @@ const bootDone = (page) =>
   const s3 = await inkState();
   check('ink: the drawing fades out (~2s)', s3.k === 0, `pixels=${s3.k}`);
   // Trail is back once the drawing has faded.
-  for (let i = 0; i <= 20; i++) await mouse.move(300 + i * 20, 500);
+  await sweep(Array.from({ length: 21 }, (_, i) => [300 + i * 20, 500]));
   mx = 700;
   my = 500;
-  await page.waitForTimeout(60);
+  const s4 = await trailStats(mx, my);
   await frame('trail-back');
-  const s4 = await inkState();
   check('ink: the trail comes back after the drawing faded', s4.k > 0, `pixels=${s4.k}`);
 
   // Dragging that starts on text selects text and draws nothing.

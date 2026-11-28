@@ -1,6 +1,7 @@
 import { gsap } from '../../lib/gsap';
 import { PAK, pakIds } from '../pak/PakHead';
-import { Glow, MockupPage } from '../parts/props';
+import { Glow } from '../parts/props';
+import { FinishedProduct } from '../parts/product';
 import { armSet, armTo } from '../lib/armSolver';
 import { handInit, handTo, setPose } from '../parts/rig';
 import {
@@ -9,7 +10,7 @@ import {
   CLIENT_BODY,
   CLIENT_DOCK,
   CLIENT_HIP,
-  CLIENT_MONITOR,
+  CLIENT_SCREEN,
   CLIENT_SCREEN_CENTRE,
   ClientBulb,
   ClientRoomBg,
@@ -27,13 +28,13 @@ import type { StoryScene } from './types';
  * Section 5, "Delivered" (0.80–1.00), theme YELLOW.
  * The same client as Section 0. The head arrives along the line and lands; the glasses appear and the
  * hands go to the keyboard. The zip (launched in Section 4) glides in and lands on the screen with a
- * soft glow pop, unpacking into the page. Pak is satisfied (happy "^^" + smile + a small bounce on the
+ * soft glow pop, unpacking into the finished product (the same component as on the dev's monitors). Pak is satisfied (happy "^^" + smile + a small bounce on the
  * inner groups, so the head stays on the line). Arms: a happy cheer, then a thumbs up. Holds at 1.0.
  */
 const ID = 's5';
 const RIG_ID = `${ID}-client`;
-const SW = CLIENT_MONITOR.w - 16;
-const SH = CLIENT_MONITOR.h - 16;
+const SW = CLIENT_SCREEN.w;
+const SH = CLIENT_SCREEN.h;
 
 function DeliveryScreen() {
   return (
@@ -51,17 +52,9 @@ function DeliveryScreen() {
           />
         ))}
       </g>
+      {/* The finished product: the SAME shared component as on the developer's monitors (S4). */}
       <g id={`${ID}-page`} opacity={0}>
-        <MockupPage w={SW} h={SH} />
-        <circle cx={SW - 22} cy={SH - 20} r={12} className="fill-ok" />
-        <path
-          d={`M${SW - 28} ${SH - 20} L${SW - 24} ${SH - 16} L${SW - 16} ${SH - 25}`}
-          className="stroke-navy-950"
-          strokeWidth={3}
-          fill="none"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
+        <FinishedProduct w={SW} h={SH} uid={`${ID}-product`} />
       </g>
       <rect id={`${ID}-screen-flash`} width={SW} height={SH} className="fill-theme-yellow" opacity={0} />
     </g>
@@ -101,6 +94,7 @@ export const s5Delivered: StoryScene = {
     handInit(RIG_ID, 'F', 'rest');
     const pak = pakIds(STAGE_IDS.head);
     gsap.set(pak.smile, { svgOrigin: PAK.origin.mouth });
+    gsap.set(`#${ID}-page`, { svgOrigin: `${SW / 2} ${SH / 2}` });
     gsap.set(`#${ID}-pop`, { svgOrigin: `${CLIENT_SCREEN_CENTRE.x} ${CLIENT_SCREEN_CENTRE.y}`, scale: 0.4 });
     if (reduced) {
       const t = range[0];
@@ -124,7 +118,13 @@ export const s5Delivered: StoryScene = {
     tl.to(`#${ID}-screen-flash`, { opacity: 0.5, duration: 0.004, ease: 'sine.out' }, z + 0.003);
     tl.to(`#${ID}-screen-flash`, { opacity: 0, duration: 0.014, ease: 'sine.in' }, z + 0.007);
     tl.to(`#${ID}-waiting`, { opacity: 0, duration: 0.005 }, z + 0.003);
-    tl.to(`#${ID}-page`, { opacity: 1, duration: 0.01, ease: 'sine.out' }, z + 0.005);
+    // The zip unpacks: the product opens out from the centre of the screen.
+    tl.fromTo(
+      `#${ID}-page`,
+      { opacity: 0, scale: 0.15 },
+      { opacity: 1, scale: 1, duration: 0.012, ease: 'back.out(1.4)', immediateRender: false },
+      z + 0.005,
+    );
 
     // Satisfaction: happy face and a small happy bounce (inner groups only: the head stays on the line).
     const c0 = 0.862;

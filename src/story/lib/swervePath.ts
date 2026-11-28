@@ -77,5 +77,35 @@ export function arcPath(...points: Pt[]): string {
   return catmullRom(points).d;
 }
 
+/**
+ * ONE smooth curved arc (STORY.md "The signal"): a parabola-like cubic from `source` to `target`
+ * whose two control points are pushed sideways by `bulge` (toward `side`), clamped so the whole arc
+ * stays inside [min, max]. Sampled densely and re-joined with Catmull-Rom (same `Curve` shape as the
+ * other flights, so the checks treat it alike). It turns one way only: no swerve.
+ */
+export function arcCurve(
+  source: Pt,
+  target: Pt,
+  opts: { bulge: number; side?: 1 | -1; min: number; max: number },
+): Curve {
+  const side = opts.side ?? -1;
+  const drop = target.y - source.y;
+  // The cubic's extreme reaches ~0.75 of the control offset: clamp so it stays inside the range.
+  const edge = side < 0 ? Math.min(source.x, target.x) - opts.min : opts.max - Math.max(source.x, target.x);
+  const off = side * Math.max(0, Math.min(opts.bulge, (edge - 10) / 0.75));
+  const c1 = { x: source.x + off, y: source.y + drop * 0.26 };
+  const c2 = { x: target.x + off, y: target.y - drop * 0.4 };
+  const pts: Pt[] = [];
+  for (let i = 0; i <= 32; i++) {
+    const t = i / 32;
+    const u = 1 - t;
+    pts.push({
+      x: u * u * u * source.x + 3 * u * u * t * c1.x + 3 * u * t * t * c2.x + t * t * t * target.x,
+      y: u * u * u * source.y + 3 * u * u * t * c1.y + 3 * u * t * t * c2.y + t * t * t * target.y,
+    });
+  }
+  return catmullRom(pts);
+}
+
 /** Debug registry of generated flight paths (exposed to the ?debug tooling and checks). */
 export const flightRegistry: Record<string, string> = {};

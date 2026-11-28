@@ -22,6 +22,8 @@ function RadialGlow({ id, color, peak = 0.55 }: { id: string; color: string; pea
 /** Shared gradients for every scene (ids are global: `story-*`). */
 const HEART = 'M4 2.2C4 -0.4 0 -0.6 0 2.4C0 4.8 2.6 6.4 4 8C5.4 6.4 8 4.8 8 2.4C8 -0.6 4 -0.4 4 2.2Z';
 
+const RAINBOW = ['story-ship', 'amber', 'ok', 'cyan', 'story-rgb-violet', 'story-rgb-pink'] as const;
+
 export function StoryDefs() {
   return (
     <defs>
@@ -76,6 +78,73 @@ export function StoryDefs() {
         <stop offset="0" style={stop('navy-700', 1)} />
         <stop offset="1" style={stop('navy-950', 1)} />
       </linearGradient>
+      {/* ---- Props (pass 6) ---- */}
+      <linearGradient id="story-foil" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" style={stop('story-foil-hi', 1)} />
+        <stop offset="0.45" style={stop('story-foil', 1)} />
+        <stop offset="1" style={stop('story-foil-deep', 1)} />
+      </linearGradient>
+      <linearGradient id="story-cells" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" style={stop('story-cell-hi', 1)} />
+        <stop offset="1" style={stop('story-cell', 1)} />
+      </linearGradient>
+      <linearGradient id="story-glint" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0" style={stop('ink', 0)} />
+        <stop offset="0.5" style={stop('ink', 0.85)} />
+        <stop offset="1" style={stop('ink', 0)} />
+      </linearGradient>
+      <linearGradient id="story-case" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0" style={stop('story-case', 1)} />
+        <stop offset="1" style={stop('story-case-shade', 1)} />
+      </linearGradient>
+      <linearGradient id="story-glass" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" style={stop('ink', 0.16)} />
+        <stop offset="0.3" style={stop('ink', 0.02)} />
+        <stop offset="0.62" style={stop('ink', 0)} />
+        <stop offset="0.7" style={stop('ink', 0.1)} />
+        <stop offset="1" style={stop('ink', 0.02)} />
+      </linearGradient>
+      <linearGradient id="story-wire-sheen" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" style={stop('cyan-soft', 1)} />
+        <stop offset="1" style={stop('ink', 1)} />
+      </linearGradient>
+      {/* RGB rainbow: two identical cycles across 0..2 (slid by one cycle on an idle loop). */}
+      <linearGradient id="story-rainbow" x1="0" y1="0" x2="1" y2="0">
+        {Array.from({ length: 13 }, (_, i) => (
+          <stop key={i} offset={i / 12} style={stop(RAINBOW[i % RAINBOW.length] ?? 'cyan', 1)} />
+        ))}
+      </linearGradient>
+      {/* The finished product (parts/product.tsx). */}
+      <linearGradient id="story-prod-bg" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" style={stop('navy-950', 1)} />
+        <stop offset="0.6" style={stop('story-product-bg', 1)} />
+        <stop offset="1" style={stop('story-product-violet', 0.85)} />
+      </linearGradient>
+      <linearGradient id="story-prod-btn" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0" style={stop('amber', 1)} />
+        <stop offset="1" style={stop('theme-orange', 1)} />
+      </linearGradient>
+      <linearGradient id="story-prod-accent" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0" style={stop('cyan', 1)} />
+        <stop offset="1" style={stop('theme-purple', 1)} />
+      </linearGradient>
+      <linearGradient id="story-prod-sky" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" style={stop('story-product-violet', 1)} />
+        <stop offset="0.55" style={stop('theme-orange', 1)} />
+        <stop offset="1" style={stop('amber-soft', 1)} />
+      </linearGradient>
+      {(
+        [
+          ['cyan', 'theme-blue'],
+          ['ok', 'cyan'],
+          ['amber', 'story-ship'],
+        ] as const
+      ).map(([a, b], i) => (
+        <linearGradient key={i} id={`story-prod-card-${i}`} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" style={stop(a, 1)} />
+          <stop offset="1" style={stop(b, 1)} />
+        </linearGradient>
+      ))}
       <linearGradient id="story-night" x1="0" y1="0" x2="0" y2="1">
         <stop offset="0" style={stop('navy-950', 1)} />
         <stop offset="1" style={stop('navy-600', 1)} />

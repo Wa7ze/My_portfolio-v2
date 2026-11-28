@@ -13,7 +13,7 @@ import { HEAD_H, HEAD_W } from '../world';
  *   root (positioned ON the guide line by the timeline) > speed (velocity stretch, ticker-driven)
  *   > squash (landing / hop, origin bottom-centre) > tilt (nod, exhale dip)
  *     glow, shell, cap, eyes > blink > pupils, happy "^^", relieved "‿‿", smile, talk mouth,
- *     "o" mouth (surprised), brows (focused / determined), glasses
+ *     "o" mouth (surprised), brows (focused / determined), glasses, headset (S3 meeting gear)
  *   exclaim ("!" pop; outside the tilt so it stays upright)
  */
 export const PAK = {
@@ -46,6 +46,7 @@ export function pakIds(id: string) {
     smile: `#${id}-smile`,
     talk: `#${id}-talk`,
     glasses: `#${id}-glasses`,
+    headset: `#${id}-headset`,
     brows: `#${id}-brows`,
     relieved: `#${id}-relieved`,
     mouthO: `#${id}-mouth-o`,
@@ -208,6 +209,49 @@ export function PakHead({ id, scale = 1, glasses = false, happy = false, facing 
                     strokeWidth={2.6}
                     strokeLinecap="round"
                   />
+                ))}
+              </g>
+
+              {/* Over-ear headset, no boom mic (Section 3 meeting gear): band over the header cap,
+                  sliders, cushioned cups on both sides. */}
+              <g id={`${id}-headset`} opacity={0}>
+                <path
+                  d={`M${-w / 2 - 4} ${eyeY - 4} C${-w / 2 - 8} ${-h / 2 - 34} ${w / 2 + 8} ${-h / 2 - 34} ${w / 2 + 4} ${eyeY - 4}`}
+                  className="stroke-story-charcoal"
+                  strokeWidth={9}
+                  fill="none"
+                  strokeLinecap="round"
+                />
+                <path
+                  d={`M${-w / 2 + 2} ${-h / 2 - 6} C${-w / 2} ${-h / 2 - 27} ${w / 2} ${-h / 2 - 27} ${w / 2 - 2} ${-h / 2 - 6}`}
+                  className="stroke-story-charcoal-hi"
+                  strokeWidth={2.5}
+                  fill="none"
+                  strokeLinecap="round"
+                />
+                <path
+                  d={`M${-w * 0.22} ${-h / 2 - 20} Q0 ${-h / 2 - 27} ${w * 0.22} ${-h / 2 - 20}`}
+                  className="stroke-theme-purple"
+                  strokeOpacity={0.8}
+                  strokeWidth={3}
+                  fill="none"
+                  strokeLinecap="round"
+                />
+                {[-1, 1].map((side) => (
+                  <g key={side} transform={`translate(${(w / 2 + 3) * side} ${eyeY + 6})`}>
+                    <rect x={-4} y={-30} width={8} height={14} rx={3} className="fill-story-charcoal-hi" />
+                    <rect x={-11} y={-18} width={22} height={38} rx={10} className="fill-story-black" />
+                    <rect
+                      x={side > 0 ? -11 : 3}
+                      y={-16}
+                      width={8}
+                      height={34}
+                      rx={4}
+                      className="fill-story-charcoal"
+                    />
+                    <rect x={-7} y={-12} width={14} height={26} rx={7} className="fill-story-charcoal-hi" />
+                    <circle cy={1} r={3.2} className="fill-theme-purple" fillOpacity={0.9} />
+                  </g>
                 ))}
               </g>
             </g>

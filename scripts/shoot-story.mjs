@@ -1,5 +1,5 @@
 // Story screenshots + checks (dev only). Uses the installed Chrome via playwright-core.
-// Usage: node scripts/shoot-story.mjs [baseUrl=http://localhost:4173/] [outDir=screenshots/story] [only=all|shots|checks|pacing|feel]
+// Usage: node scripts/shoot-story.mjs [baseUrl=http://localhost:4173/] [outDir=screenshots/story] [only=all|shots|checks|pacing|feel|bodies|props]
 //
 // Covers STORY.md "Verify before handing back":
 //  1. Intro mid-way + key frames (scroll-driven, waiting for the smoothed scrub to settle):
@@ -19,6 +19,7 @@
 //     scrub / Lenis-lerp pairs (latency, time to 90%, step evenness, overshoot).
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import sharp from 'sharp';
 import { chromium } from 'playwright-core';
 
 const [base = 'http://localhost:4173/', outDir = 'screenshots/story', only = 'all'] = process.argv.slice(2);
@@ -335,6 +336,153 @@ async function shootBodies() {
 
 if (only === 'bodies') await shootBodies();
 
+/* ---------------------------------------------------------------- props (pass 6) */
+/** Prop close-ups: [name, progress, selectors whose union is cropped, pad (css px)]. */
+const PROP_SHOTS = [
+  ['wires-idle', 0.03, ['#s0-wake-0', '#s0-sat', '#s0-monitor'], 30],
+  ['wires-shock-run', 0.052, ['#s0-wake-0', '#s0-sat', '#s0-monitor'], 30],
+  ['wires-shock-corner', 'corner', ['#s0-wake-0', '#s0-sat', '#s0-monitor'], 30],
+  ['satellite-waiting', 0.03, ['#s0-sat'], 40],
+  ['satellite-powered', 0.104, ['#s0-sat'], 40],
+  ['signal-arc', 0.135, ['#s1-signal', '#s1-rack'], 220],
+  ['signal-arc-late', 0.155, ['#s1-signal', '#s1-rack'], 220],
+  ['dev-monitors', 0.36, ['#s2-mon-l', '#s2-mon-r'], 24],
+  ['pc-glass-panel', 0.36, ['#s2-pc'], 24],
+  ['rgb-keyboard-mouse', 0.36, ['#s2-kb', '#s2-mouse'], 24],
+  ['headset-mic', 0.53, ['#pak-squash', '#s3-mic'], 40],
+  ['meeting-monitors', 0.53, ['#s3-mon-l', '#s3-mon-r'], 24],
+  ['shipped-monitors', 0.71, ['#s4-mon-l', '#s4-mon-r'], 24],
+  ['client-product', 0.95, ['#s5-monitor'], 24],
+];
+
+async function unionClip(page, selectors, pad) {
+  return page.evaluate(
+    ({ sel, pad: p }) => {
+      const rs = sel
+        .map((s) => document.querySelector(s))
+        .filter(Boolean)
+        .map((e) => e.getBoundingClientRect());
+      if (!rs.length) return null;
+      const x0 = Math.max(0, Math.min(...rs.map((r) => r.left)) - p);
+      const y0 = Math.max(0, Math.min(...rs.map((r) => r.top)) - p);
+      const x1 = Math.min(innerWidth, Math.max(...rs.map((r) => r.right)) + p);
+      const y1 = Math.min(innerHeight, Math.max(...rs.map((r) => r.bottom)) + p);
+      return x1 - x0 > 4 && y1 - y0 > 4 ? { x: x0, y: y0, width: x1 - x0, height: y1 - y0 } : null;
+    },
+    { sel: selectors, pad },
+  );
+}
+
+async function shootProps() {
+  const page = await open({ width: 1920, height: 1080 }, { scale: 2 });
+  await setStoryOnly(page, true);
+  await page.waitForTimeout(800);
+  for (const [name, p0, sel, pad] of PROP_SHOTS) {
+    let p = p0;
+    if (p === 'corner') {
+      // The progress at which the shock passes the wire's bottom corner (it throws arcs there).
+      p = await page.evaluate(() => {
+        const tl = window.__story.timeline;
+        const wire = document.getElementById('s0-wake-0');
+        let best = 0.06;
+        let bd = Infinity;
+        for (let v = 0.04; v <= 0.1; v += 0.0005) {
+          tl.progress(v);
+          const r = document.getElementById('s0-shock').getBoundingClientRect();
+          const w = wire.getBoundingClientRect();
+          const d = Math.hypot(r.left + r.width / 2 - w.right, r.top + r.height / 2 - w.bottom);
+          if (d < bd) {
+            bd = d;
+            best = v;
+          }
+        }
+        return best + 0.0006;
+      });
+    }
+    await setProgress(page, p);
+    await page.evaluate(() => window.__story.solveArms());
+    await page.waitForTimeout(300);
+    const clip = await unionClip(page, sel, pad);
+    if (!clip) {
+      console.log(`  prop ${name}: not on screen at ${p}`);
+      continue;
+    }
+    await shoot(page, `prop-${name}`, { clip });
+  }
+
+  // The finished product: S4 main monitor (after the slam) vs the S5 client screen (after the unzip).
+  const crop = async (p, screenSel, hide) => {
+    await setProgress(page, p);
+    await page.evaluate(
+      (h) => h.forEach((s) => document.querySelector(s)?.setAttribute('visibility', 'hidden')),
+      hide,
+    );
+    await page.waitForTimeout(300);
+    const r = await unionClip(page, [screenSel], 0);
+    const buf = await page.screenshot({ clip: r });
+    await page.evaluate(
+      (h) => h.forEach((s) => document.querySelector(s)?.removeAttribute('visibility')),
+      hide,
+    );
+    return buf;
+  };
+  const markup = (sel) =>
+    page.evaluate((s) => {
+      const el = document.querySelector(s);
+      return el ? el.outerHTML.replace(/s[45]-(shp-l|product)/g, 'UID') : null;
+    }, sel);
+  await setProgress(page, 0.71);
+  const m4 = await markup('#s4-shp-l svg[data-product="finished"]');
+  await setProgress(page, 0.95);
+  const m5 = await markup('#s5-page svg[data-product="finished"]');
+  report.checks.push({
+    tag: 'product',
+    productMarkupIdentical: m4 !== null && m4 === m5,
+  });
+  const a = await crop(0.71, '#s4-shp-l svg[data-product="finished"] > rect', ['#s4-badge']);
+  const b = await crop(0.95, '#s5-page svg[data-product="finished"] > rect', []);
+  const H2 = 400;
+  const [ra, rb] = await Promise.all(
+    [a, b].map((x) =>
+      sharp(x)
+        .resize({ height: H2, width: Math.round((H2 * 216) / 134), fit: 'fill' })
+        .raw()
+        .toBuffer({ resolveWithObject: true }),
+    ),
+  );
+  let diff = 0;
+  const n = ra.info.width * ra.info.height;
+  for (let i = 0; i < n; i++) {
+    const o = i * ra.info.channels;
+    const d = Math.max(
+      Math.abs(ra.data[o] - rb.data[o]),
+      Math.abs(ra.data[o + 1] - rb.data[o + 1]),
+      Math.abs(ra.data[o + 2] - rb.data[o + 2]),
+    );
+    if (d > 48) diff++;
+  }
+  const W2 = ra.info.width;
+  const pngA = await sharp(a).resize({ height: H2, width: W2, fit: 'fill' }).png().toBuffer();
+  const pngB = await sharp(b).resize({ height: H2, width: W2, fit: 'fill' }).png().toBuffer();
+  await sharp({ create: { width: W2 * 2 + 60, height: H2 + 40, channels: 4, background: '#0b1426' } })
+    .composite([
+      { input: pngA, left: 20, top: 20 },
+      { input: pngB, left: W2 + 40, top: 20 },
+    ])
+    .png()
+    .toFile(join(outDir, 'product-side-by-side.png'));
+  const diffPct = (diff / n) * 100;
+  report.checks.push({
+    tag: 'product',
+    productPixelDiffPct: Number(diffPct.toFixed(2)),
+    productPixelsMatch: diffPct <= 2,
+  });
+  console.log(`  product: markup identical=${m4 !== null && m4 === m5}, pixel diff=${diffPct.toFixed(2)}%`);
+  await page.close();
+}
+
+if (only === 'all' || only === 'shots' || only === 'props') await shootProps();
+
 /* ---------------------------------------------------------------- 4. checks */
 if (only === 'all' || only === 'checks') {
   for (const [tag, viewport, locale] of [
@@ -371,6 +519,8 @@ if (only === 'all' || only === 'checks') {
           let prevA = null;
           let minX = Infinity;
           let maxX = -Infinity;
+          let flips = 0;
+          let lastSign = 0;
           for (let l = 0; l + 10 <= len; l += 10) {
             const a = el.getPointAtLength(l);
             const b = el.getPointAtLength(l + 10);
@@ -381,10 +531,16 @@ if (only === 'all' || only === 'checks') {
               let d = Math.abs(ang - prevA);
               if (d > Math.PI) d = 2 * Math.PI - d;
               maxTurn = Math.max(maxTurn, (d * 180) / Math.PI);
+              let sd = ang - prevA;
+              if (sd > Math.PI) sd -= 2 * Math.PI;
+              if (sd < -Math.PI) sd += 2 * Math.PI;
+              const sign = Math.abs(sd) > 0.004 ? Math.sign(sd) : 0;
+              if (sign && lastSign && sign !== lastSign) flips++;
+              if (sign) lastSign = sign;
             }
             prevA = ang;
           }
-          return { maxTurn, minX, maxX };
+          return { maxTurn, minX, maxX, flips };
         };
         const lineStats = pathStats(line);
         const flights = Object.entries(S.flights).map(([name, d]) => {
@@ -415,6 +571,13 @@ if (only === 'all' || only === 'checks') {
           '#s4-punch',
           '#s4-shp-l',
           '#s4-spark-4',
+          '#s0-arc-2',
+          '#s0-wake',
+          '#s0-sat-glint',
+          '#s1-ring-5',
+          '#s1-lead',
+          '#s4-badge',
+          '#s5-page',
         ];
         const els = ids.map((id) => document.querySelector(id));
         const sample = () =>
@@ -631,8 +794,25 @@ if (only === 'all' || only === 'checks') {
           thumbErr = Math.max(thumbErr, up('s5-client-armN-h'));
           foreErr = Math.max(foreErr, up('s5-client-armN-l'));
         }
+        let shockOff = 0;
+        {
+          const wire = document.getElementById('s0-wake-0');
+          const L = wire.getTotalLength();
+          const WS = [];
+          for (let l = 0; l <= L; l += 1) WS.push(wire.getPointAtLength(l));
+          const shock = document.getElementById('s0-shock');
+          for (let v = 0.0405; v <= 0.0995; v += 0.0005) {
+            timeline.progress(v);
+            const x = +g.getProperty(shock, 'x');
+            const y = +g.getProperty(shock, 'y');
+            let best = Infinity;
+            for (const q of WS) best = Math.min(best, (q.x - x) ** 2 + (q.y - y) ** 2);
+            shockOff = Math.max(shockOff, Math.sqrt(best));
+          }
+        }
         trigger.enable();
         return {
+          shockOff,
           offLine,
           offLineAt,
           stops,
@@ -663,7 +843,10 @@ if (only === 'all' || only === 'checks') {
       replay: result.replay < 0.5 && result.jump < 0.5,
       tilt: result.maxTilt <= 25,
       smoothLine: result.line.maxTurn < 9,
-      smoothFlights: result.flights.every((f) => f.maxTurn < 9),
+      // The shock runs through a wire with deliberate rounded corners (r = 14): checked on the wire.
+      smoothFlights: result.flights.filter((f) => f.name !== 'shock').every((f) => f.maxTurn < 9),
+      shockOnWire: result.shockOff < 1,
+      signalOneArc: result.flights.some((f) => f.name === 'signal' && f.flips === 0),
       lineInMargins: inMargins(result.line.minX, result.line.maxX),
       flightsInMargins: result.flights.every((f) => inMargins(f.minX, f.maxX)),
       headInMargins: inMargins(result.head.minX, result.head.maxX),
