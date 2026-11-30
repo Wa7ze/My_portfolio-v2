@@ -1,10 +1,11 @@
 import type { ReactNode } from 'react';
-import type { Theme } from '../config';
 import { DESK_Y, FLOOR_Y, H } from '../world';
+import { NeonStrip, type Neon } from './neon';
 
-/* Shared scene props. All coordinates are scene-local (1920×1080 stage). Colours are theme tokens. */
+/* Shared scene props. All coordinates are scene-local (1920×1080 stage). Colours are tokens only: room surfaces use the themed `env-*`
+   tokens (they flip with the light theme), devices and screens the fixed art palette. */
 
-export type GlowColor = 'amber' | 'cyan' | 'green' | 'red' | 'white' | Theme;
+export type GlowColor = 'amber' | 'cyan' | 'green' | 'red' | 'white' | 'pink' | 'violet' | 'lime';
 
 export function Glow({
   id,
@@ -50,11 +51,11 @@ export function Desk({ x1, x2, y = DESK_Y, id }: { x1: number; x2: number; y?: n
       <ContactShadow cx={x1 + w / 2} rx={w / 2 + 60} ry={30} />
       {[x1 + 26, x2 - 44].map((lx) => (
         <g key={lx}>
-          <rect x={lx} y={y + 14} width={18} height={FLOOR_Y - y - 14} rx={4} className="fill-navy-700" />
+          <rect x={lx} y={y + 14} width={18} height={FLOOR_Y - y - 14} rx={4} className="fill-env-leg" />
           <rect x={lx} y={y + 14} width={18} height={FLOOR_Y - y - 14} rx={4} fill="url(#story-shade-side)" />
         </g>
       ))}
-      <rect x={x1} y={y} width={w} height={20} rx={6} className="fill-story-desk" />
+      <rect x={x1} y={y} width={w} height={20} rx={6} className="fill-env-desk" />
       <rect x={x1} y={y} width={w} height={20} rx={6} fill="url(#story-shade)" />
       <rect
         x={x1 + 8}
@@ -117,9 +118,9 @@ export function Bulb({
       <g id={`${idPrefix}-halo`}>
         <Glow cx={x} cy={y} rx={560} ry={460} color="amber" opacity={0.5 * k} />
       </g>
-      <rect data-nofocal x={x - 1.5} y={-40} width={3} height={y - 28 + 40} className="fill-navy-600" />
-      <rect x={x - 11} y={y - 36} width={22} height={18} rx={4} className="fill-navy-600" />
-      <circle cx={x} cy={y} r={26} className="fill-navy-700" />
+      <rect data-nofocal x={x - 1.5} y={-40} width={3} height={y - 28 + 40} className="fill-night-600" />
+      <rect x={x - 11} y={y - 36} width={22} height={18} rx={4} className="fill-night-600" />
+      <circle cx={x} cy={y} r={26} className="fill-night-700" />
       <g id={`${idPrefix}-lit`}>
         <circle cx={x} cy={y} r={26} className="fill-amber" opacity={0.85 * k + 0.15} />
         <circle cx={x - 8} cy={y - 8} r={8} className="fill-ink" opacity={0.55} />
@@ -151,12 +152,12 @@ export function ServerRack({ id, x, top, w = 230 }: { id: string; x: number; top
         width={w}
         height={h}
         rx={14}
-        className="fill-navy-800 stroke-cyan"
+        className="fill-night-800 stroke-cyan"
         strokeOpacity={0.2}
         strokeWidth={2}
       />
       <rect x={x} y={top} width={w} height={h} rx={14} fill="url(#story-shade)" />
-      <rect x={x + 16} y={top + 18} width={w - 32} height={40} rx={6} className="fill-navy-900" />
+      <rect x={x + 16} y={top + 18} width={w - 32} height={40} rx={6} className="fill-night-900" />
       {Array.from({ length: 6 }, (_, i) => (
         <rect
           key={i}
@@ -171,14 +172,14 @@ export function ServerRack({ id, x, top, w = 230 }: { id: string; x: number; top
       ))}
       {[0, 1, 2, 3].map((i) => (
         <g key={i}>
-          <rect x={x + 16} y={portY(i)} width={w - 32} height={46} rx={8} className="fill-navy-900" />
+          <rect x={x + 16} y={portY(i)} width={w - 32} height={46} rx={8} className="fill-night-900" />
           <rect
             x={x + 32}
             y={portY(i) + 13}
             width={34}
             height={20}
             rx={3}
-            className="fill-navy-950 stroke-cyan"
+            className="fill-night-950 stroke-cyan"
             strokeOpacity={0.3}
           />
           <rect
@@ -213,7 +214,7 @@ export function ServerRack({ id, x, top, w = 230 }: { id: string; x: number; top
           width={w - 32}
           height={10}
           rx={5}
-          className="fill-navy-900"
+          className="fill-night-900"
         />
       ))}
     </g>
@@ -239,7 +240,7 @@ export function ZipIcon() {
         />
       ))}
       <rect x={-9} y={10} width={18} height={18} rx={3} className="fill-amber" />
-      <rect x={-4} y={16} width={8} height={6} rx={1.5} className="fill-navy-950" />
+      <rect x={-4} y={16} width={8} height={6} rx={1.5} className="fill-night-950" />
     </g>
   );
 }
@@ -264,7 +265,7 @@ export function TalkCloud({ w, h, tail = 'left' }: { w: number; h: number; tail?
           width={w * (i === 2 ? 0.4 : 0.68)}
           height={h * 0.09}
           rx={h * 0.045}
-          className="fill-navy-700"
+          className="fill-night-700"
           fillOpacity={0.55}
         />
       ))}
@@ -284,16 +285,16 @@ export function NightWindow({ x, y, w, h }: { x: number; y: number; w: number; h
   ];
   return (
     <g>
-      <rect x={x - 10} y={y - 10} width={w + 20} height={h + 20} rx={10} className="fill-navy-700" />
+      <rect x={x - 10} y={y - 10} width={w + 20} height={h + 20} rx={10} className="fill-env-furn" />
       <rect x={x} y={y} width={w} height={h} rx={4} fill="url(#story-night)" />
       {stars.map(([sx, sy, r], i) => (
         <circle key={i} cx={x + sx * w} cy={y + sy * h} r={r} className="fill-ink" opacity={0.7} />
       ))}
       <circle cx={x + w * 0.74} cy={y + h * 0.24} r={18} className="fill-amber-soft" opacity={0.85} />
-      <circle cx={x + w * 0.74 + 8} cy={y + h * 0.24 - 5} r={15} className="fill-navy-950" opacity={0.85} />
-      <rect x={x + w / 2 - 4} y={y} width={8} height={h} className="fill-navy-700" />
-      <rect x={x} y={y + h / 2 - 4} width={w} height={8} className="fill-navy-700" />
-      <rect x={x - 22} y={y + h + 8} width={w + 44} height={12} rx={6} className="fill-navy-600" />
+      <circle cx={x + w * 0.74 + 8} cy={y + h * 0.24 - 5} r={15} className="fill-night-950" opacity={0.85} />
+      <rect x={x + w / 2 - 4} y={y} width={8} height={h} className="fill-env-furn" />
+      <rect x={x} y={y + h / 2 - 4} width={w} height={8} className="fill-env-furn" />
+      <rect x={x - 22} y={y + h + 8} width={w + 44} height={12} rx={6} className="fill-env-furn" />
     </g>
   );
 }
@@ -314,8 +315,8 @@ export function Poster({
 }) {
   return (
     <g>
-      <rect x={x} y={y} width={w} height={h} rx={8} className="fill-navy-700" />
-      <rect x={x + 10} y={y + 10} width={w - 20} height={h - 20} rx={4} className="fill-navy-900" />
+      <rect x={x} y={y} width={w} height={h} rx={8} className="fill-env-furn" />
+      <rect x={x + 10} y={y + 10} width={w - 20} height={h - 20} rx={4} className="fill-env-furn-2" />
       <circle
         cx={x + w * 0.35}
         cy={y + h * 0.42}
@@ -336,11 +337,11 @@ export function Poster({
 export function Shelf({ x, y, w }: { x: number; y: number; w: number }) {
   return (
     <g>
-      <rect x={x} y={y} width={w} height={10} rx={5} className="fill-navy-600" />
+      <rect x={x} y={y} width={w} height={10} rx={5} className="fill-env-furn" />
       <rect x={x + 16} y={y - 64} width={22} height={64} rx={3} className="fill-cyan" fillOpacity={0.3} />
       <rect x={x + 42} y={y - 54} width={18} height={54} rx={3} className="fill-amber" fillOpacity={0.35} />
-      <rect x={x + 64} y={y - 70} width={24} height={70} rx={3} className="fill-navy-600" />
-      <rect x={x + w - 70} y={y - 34} width={36} height={34} rx={6} className="fill-navy-600" />
+      <rect x={x + 64} y={y - 70} width={24} height={70} rx={3} className="fill-env-furn" />
+      <rect x={x + w - 70} y={y - 34} width={36} height={34} rx={6} className="fill-env-furn" />
       <path
         d={`M${x + w - 52} ${y - 34} C${x + w - 80} ${y - 70} ${x + w - 66} ${y - 92} ${x + w - 52} ${y - 58} C${x + w - 44} ${y - 96} ${x + w - 20} ${y - 80} ${x + w - 50} ${y - 34} Z`}
         className="fill-ok"
@@ -355,7 +356,7 @@ export function Plant({ x, scale = 1 }: { x: number; scale?: number }) {
   return (
     <g transform={`translate(${x} ${FLOOR_Y}) scale(${scale})`}>
       <ellipse cx={0} cy={6} rx={70} ry={12} fill="url(#story-shadow)" />
-      <path d="M-34 0 L-42 -70 L42 -70 L34 0 Z" className="fill-navy-600" />
+      <path d="M-34 0 L-42 -70 L42 -70 L34 0 Z" className="fill-env-furn" />
       <path d="M-34 0 L-42 -70 L42 -70 L34 0 Z" fill="url(#story-shade-side)" />
       {[
         'M0 -70 C-60 -120 -80 -190 -30 -230 C-30 -170 -10 -120 0 -70 Z',
@@ -370,16 +371,17 @@ export function Plant({ x, scale = 1 }: { x: number; scale?: number }) {
 
 /** Floor of a storey + the slab down to the next one + this storey's ceiling strip. Wide enough
  *  to fill the frame at any zoom. */
-export function Storey({ children }: { children?: ReactNode }) {
+export function Storey({ children, ceiling }: { children?: ReactNode; ceiling?: Neon }) {
   const x = -1400;
   const w = 4700;
   return (
     <g>
-      <rect x={x} y={0} width={w} height={14} className="fill-navy-700" />
-      <rect x={x} y={14} width={w} height={3} className="fill-cyan" fillOpacity={0.08} />
+      <rect x={x} y={0} width={w} height={14} className="fill-env-ceiling" />
+      {/* Neon strip along the ceiling edge (STORY.md "Neon city": glowing strips along edges). */}
+      {ceiling && <NeonStrip x1={x} x2={x + w} y={20} neon={ceiling} width={2.6} />}
       <rect x={x} y={FLOOR_Y} width={w} height={40} fill="url(#story-floor)" />
-      <rect x={x} y={FLOOR_Y - 1} width={w} height={2} className="fill-cyan" fillOpacity={0.12} />
-      <rect x={x} y={FLOOR_Y + 40} width={w} height={H - FLOOR_Y - 40} className="fill-navy-950" />
+      <rect x={x} y={FLOOR_Y - 1} width={w} height={2} className="fill-halo-cyan" fillOpacity={0.14} />
+      <rect x={x} y={FLOOR_Y + 40} width={w} height={H - FLOOR_Y - 40} className="fill-env-slab" />
       {Array.from({ length: 24 }, (_, i) => (
         <rect
           key={i}
@@ -388,7 +390,7 @@ export function Storey({ children }: { children?: ReactNode }) {
           width={120}
           height={6}
           rx={3}
-          className="fill-navy-800"
+          className="fill-env-slab-mark"
         />
       ))}
       {children}
@@ -401,12 +403,12 @@ export function ChairSide({ x, seatY }: { x: number; seatY: number }) {
   return (
     <g>
       <ContactShadow cx={x} rx={110} ry={14} />
-      <rect x={x - 74} y={seatY - 190} width={30} height={196} rx={14} className="fill-navy-600" />
+      <rect x={x - 74} y={seatY - 190} width={30} height={196} rx={14} className="fill-env-furn" />
       <rect x={x - 74} y={seatY - 190} width={30} height={196} rx={14} fill="url(#story-shade)" />
-      <rect x={x - 6} y={seatY + 24} width={12} height={FLOOR_Y - seatY - 44} className="fill-navy-600" />
+      <rect x={x - 6} y={seatY + 24} width={12} height={FLOOR_Y - seatY - 44} className="fill-env-furn" />
       <path
         d={`M${x - 80} ${FLOOR_Y - 8} L${x} ${FLOOR_Y - 22} L${x + 80} ${FLOOR_Y - 8}`}
-        className="stroke-navy-600"
+        className="stroke-env-furn"
         strokeWidth={8}
         strokeLinecap="round"
         strokeLinejoin="round"
@@ -415,7 +417,7 @@ export function ChairSide({ x, seatY }: { x: number; seatY: number }) {
       {/* Cushion, compressed under the hips */}
       <path
         d={`M${x - 66} ${seatY + 16} Q${x - 70} ${seatY + 2} ${x - 50} ${seatY + 6} Q${x} ${seatY + 16} ${x + 56} ${seatY + 6} Q${x + 74} ${seatY + 4} ${x + 70} ${seatY + 18} Q${x + 70} ${seatY + 30} ${x + 50} ${seatY + 30} L${x - 50} ${seatY + 30} Q${x - 66} ${seatY + 30} ${x - 66} ${seatY + 16} Z`}
-        className="fill-navy-700"
+        className="fill-env-furn-2"
       />
     </g>
   );
@@ -441,10 +443,10 @@ export function PendantLamp({
         className="fill-amber"
         fillOpacity={0.04}
       />
-      <rect x={x - 1.5} y={0} width={3} height={y} className="fill-navy-600" />
+      <rect x={x - 1.5} y={0} width={3} height={y} className="fill-env-furn" />
       <path
         d={`M${x - 34} ${y + 24} L${x - 14} ${y} L${x + 14} ${y} L${x + 34} ${y + 24} Z`}
-        className="fill-navy-600"
+        className="fill-env-furn"
       />
       <ellipse cx={x} cy={y + 24} rx={26} ry={6} className="fill-amber-soft" />
     </g>

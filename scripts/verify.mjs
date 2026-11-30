@@ -721,7 +721,7 @@ for (const locale of ['en', 'ar']) {
     ['og:image', 'property="og:image" content="https://mazenportfolio.netlify.app/og-image.png"'],
     ['twitter:card', 'name="twitter:card" content="summary_large_image"'],
     ['canonical', 'rel="canonical" href="https://mazenportfolio.netlify.app/"'],
-    ['theme-color', 'name="theme-color" content="#0B1426"'],
+    ['theme-color', 'name="theme-color" content="#0A0A0C"'],
     ['viewport', 'content="width=device-width, initial-scale=1"'],
     ['mobile-web-app-capable', 'name="mobile-web-app-capable" content="yes"'],
     ['apple status bar', 'name="apple-mobile-web-app-status-bar-style" content="black"'],
@@ -742,9 +742,9 @@ for (const locale of ['en', 'ar']) {
   const manifest = await (await ctx.request.get(BASE + 'manifest.json')).json();
   check(
     'seo',
-    'manifest: navy colours + real description + 4 icons',
-    manifest.background_color === '#0B1426' &&
-      manifest.theme_color === '#0B1426' &&
+    'manifest: base colours + real description + 4 icons',
+    manifest.background_color === '#0A0A0C' &&
+      manifest.theme_color === '#0A0A0C' &&
       !manifest.description.includes('Flutter project') &&
       manifest.icons.length === 4,
   );

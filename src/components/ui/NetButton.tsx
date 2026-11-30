@@ -15,8 +15,8 @@ type Variant = 'primary' | 'ghost';
 const base =
   'relative inline-flex min-h-12 items-center justify-center gap-2.5 rounded-md px-6 font-display text-body font-semibold transition-[background-color,border-color,box-shadow,transform] duration-200 ease-out-cubic active:scale-[0.98] disabled:cursor-progress';
 const variants: Record<Variant, string> = {
-  primary: 'bg-amber text-navy-950 shadow-glow-amber hover:bg-amber-soft',
-  ghost: 'border border-line-strong bg-navy-900/50 text-ink hover:border-cyan hover:text-cyan',
+  primary: 'bg-warm text-on-neon shadow-glow-amber hover:bg-warm-soft',
+  ghost: 'border border-edge-strong bg-base-1/50 text-fg hover:border-neon hover:text-neon',
 };
 
 /**
@@ -62,7 +62,7 @@ export function NetButton({
     setTimeout(() => setPhase('idle'), reduced ? 0 : MOTION.badgeFloat);
   }
 
-  const ring = phase === 'ok' ? 'ring-2 ring-ok' : phase === 'error' ? 'ring-2 ring-err' : '';
+  const ring = phase === 'ok' ? 'ring-2 ring-good' : phase === 'error' ? 'ring-2 ring-bad' : '';
 
   return (
     <button

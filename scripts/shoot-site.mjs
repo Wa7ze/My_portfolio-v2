@@ -153,7 +153,7 @@ const bootDone = (page) =>
     }
     x += size + (size <= 32 ? 150 : 20);
   }
-  await sharp({ create: { width: W, height: H, channels: 4, background: '#0b1426' } })
+  await sharp({ create: { width: W, height: H, channels: 4, background: '#0a0a0c' } })
     .composite([
       {
         input: await sharp({ create: { width: W, height: 120, channels: 4, background: '#dfe3ea' } })
@@ -233,7 +233,8 @@ const bootDone = (page) =>
       },
       { pts, buttons },
     );
-  // Max alpha + lit pixel count on the canvas, away from the cursor node at (px, py).
+  // Max alpha + lit pixel count on the canvas, away from the cursor node at (px, py) and its hover
+  // ring (r = 28, drawn when the pointer ends over a link).
   const trailStats = (px, py) =>
     page.evaluate(
       ({ px: x0, py: y0 }) => {
@@ -247,7 +248,7 @@ const bootDone = (page) =>
           for (let x = 0; x < w; x += 2) {
             const ex = x / dpr - x0;
             const ey = y / dpr - y0;
-            if (ex * ex + ey * ey < 24 * 24) continue;
+            if (ex * ex + ey * ey < 34 * 34) continue;
             const a = d[(y * w + x) * 4 + 3];
             if (a > 8) k++;
             max = Math.max(max, a);

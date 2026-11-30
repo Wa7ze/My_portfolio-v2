@@ -9,7 +9,7 @@
 //  4. Checks (detached scrub, 0.001 steps forward + backward + random jumps), at 1280/1920 EN/AR:
 //     head always ON the guide line and stopped exactly on each head point; one head; the line, all
 //     flights and the head inside the 4% viewport margins; line + flights smooth (no corners); the
-//     head, flights and every burst identical in both directions; theme order; focal coverage.
+//     head, flights and every burst identical in both directions; tone order; devices clear; focal coverage.
 //     Arms: bone lengths 92 / 82 (joint to joint), elbow 0-145 deg, shoulder -185..+55, wrist +-70,
 //     hands on their contact targets (< 2 units), no arm segment through a desk slab.
 //  4b. Pacing: scroll per section >= 2 vh, per trip / flight >= 1 vh, and the worst horizontal jump
@@ -104,7 +104,9 @@ const TRIPS = [
   ['flight zip', 0.672, 0.858],
 ];
 /** Desk slabs per scene (local x range; top at DESK_Y = 640). No arm segment may pass through one. */
-const DESKS = { s0: [830, 1330], s5: [830, 1330], s2: [800, 1335], s3: [800, 1335], s4: [800, 1335] };
+const DESKS = { s0: [830, 1330], s5: [830, 1330], s2: [790, 1345], s3: [790, 1345], s4: [790, 1345] };
+/** THEME=light shoots the light theme (pass 7). */
+const THEME = process.env.THEME === 'light' ? 'light' : 'dark';
 const url = (extra = '') => `${base}?debug${extra}`;
 
 await mkdir(outDir, { recursive: true });
@@ -119,6 +121,7 @@ async function open(
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: scale, reducedMotion });
   const page = await ctx.newPage();
   page.on('pageerror', (e) => console.error('pageerror:', e.message));
+  await page.addInitScript((t) => localStorage.setItem('theme', t), THEME);
   if (tuning) {
     await page.addInitScript((t) => {
       localStorage.setItem('story.scrub', String(t.scrub));
@@ -464,7 +467,7 @@ async function shootProps() {
   const W2 = ra.info.width;
   const pngA = await sharp(a).resize({ height: H2, width: W2, fit: 'fill' }).png().toBuffer();
   const pngB = await sharp(b).resize({ height: H2, width: W2, fit: 'fill' }).png().toBuffer();
-  await sharp({ create: { width: W2 * 2 + 60, height: H2 + 40, channels: 4, background: '#0b1426' } })
+  await sharp({ create: { width: W2 * 2 + 60, height: H2 + 40, channels: 4, background: '#0a0a0c' } })
     .composite([
       { input: pngA, left: 20, top: 20 },
       { input: pngB, left: W2 + 40, top: 20 },
@@ -760,15 +763,62 @@ if (only === 'all' || only === 'checks') {
           const hy = +g.getProperty('#pak', 'y');
           return { stop: `${si}:${key}`, p, err: Math.hypot(hx - st.pt.x, hy - st.pt.y) };
         });
-        // Theme order: the dominant bg wash at each section centre.
+        // Tone order (STORY.md "Color system"): the dominant bg wash at each section centre, its tone
+        // and its painted colour (base-0 / base-1 of the current theme).
+        const css = getComputedStyle(document.documentElement);
+        const base = [
+          css.getPropertyValue('--color-base-0').trim(),
+          css.getPropertyValue('--color-base-1').trim(),
+        ];
+        const toRgb = (c) => {
+          const d = document.createElement('div');
+          d.style.color = c;
+          document.body.append(d);
+          const v = getComputedStyle(d).color;
+          d.remove();
+          return v;
+        };
+        const baseRgb = base.map(toRgb);
         const themes = [0.06, 0.2, 0.36, 0.53, 0.71, 0.9].map((p) => {
           timeline.progress(p);
           let best = null;
           document.querySelectorAll('[id$="-layer-bg"]').forEach((el) => {
             const o = Number(el.getAttribute('opacity') ?? 1);
-            if (!best || o > best.o) best = { id: el.id, o };
+            if (!best || o > best.o) best = { id: el.id, o, el };
           });
-          return best.id.split('-')[0];
+          const wash = best.el.querySelector('[data-tone-wash] rect');
+          const tone = Number(best.el.querySelector('[data-tone-wash]').getAttribute('data-tone-wash'));
+          return { scene: best.id.split('-')[0], tone, fill: getComputedStyle(wash).fill };
+        });
+        // Desk devices (STORY.md: PC, gap, MAIN, gap, SECONDARY; never overlapping or touching).
+        const devices = [
+          ['s2', 0.36],
+          ['s3', 0.52],
+          ['s4', 0.71],
+        ].map(([sid, p]) => {
+          timeline.progress(p);
+          const unit = Math.hypot(
+            ...(() => {
+              const m = document.getElementById(`${sid}-layer-mid`).getScreenCTM();
+              return [m.a, m.b];
+            })(),
+          );
+          const box = (id) => {
+            let r = null;
+            document
+              .getElementById(id)
+              .querySelectorAll('[data-device]')
+              .forEach((e) => {
+                const b = e.getBoundingClientRect();
+                r = r ? { l: Math.min(r.l, b.left), r: Math.max(r.r, b.right) } : { l: b.left, r: b.right };
+              });
+            return r;
+          };
+          const rtl = document.documentElement.dir === 'rtl';
+          const order = [`${sid}-pc`, `${sid}-mon-l`, `${sid}-mon-r`].map(box);
+          const seq = rtl ? order.map((b) => ({ l: -b.r, r: -b.l })) : order;
+          const gaps = [seq[1].l - seq[0].r, seq[2].l - seq[1].r].map((g) => +(g / unit).toFixed(1));
+          return { sid, gaps };
         });
         const heads = document.querySelectorAll('#pak').length;
         // Layering (STORY.md): every near (right) arm is painted AFTER Pak's head (in front of it),
@@ -828,6 +878,8 @@ if (only === 'all' || only === 'checks') {
           head: { minX: headMinX, maxX: headMaxX },
           margins: { lo, hi },
           themes,
+          baseRgb,
+          devices,
           arms: armRes,
           layerBad,
           thumb: { thumbErr, foreErr },
@@ -850,7 +902,10 @@ if (only === 'all' || only === 'checks') {
       lineInMargins: inMargins(result.line.minX, result.line.maxX),
       flightsInMargins: result.flights.every((f) => inMargins(f.minX, f.maxX)),
       headInMargins: inMargins(result.head.minX, result.head.maxX),
-      themeOrder: result.themes.join(',') === 's0,s1,s2,s3,s4,s5',
+      toneOrder:
+        result.themes.map((t) => t.scene).join(',') === 's0,s1,s2,s3,s4,s5' &&
+        result.themes.every((t, i) => t.tone === i % 2 && t.fill === result.baseRgb[i % 2]),
+      devicesClear: result.devices.every((d) => d.gaps.every((g) => g >= 12)),
       armBones: result.arms.bone < 0.5,
       armElbow: result.arms.flex[0] >= -0.01 && result.arms.flex[1] <= 145.01,
       armShoulder: result.arms.shoulderBad === 0,

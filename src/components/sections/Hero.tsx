@@ -15,11 +15,11 @@ export function Hero() {
     <Section id="home" headingId="hero-name" fullHeight>
       <div className="grid gap-8 @4xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] @4xl:items-end @4xl:gap-10">
         <div className="panel p-7 sm:p-10 @4xl:p-12">
-          <h1 id="hero-name" className="font-display text-display font-bold text-ink">
+          <h1 id="hero-name" className="font-display text-display font-bold text-fg">
             {wire.name}
           </h1>
-          <p className="mt-3 font-display text-h1 font-semibold text-cyan">{t.heroTitle}</p>
-          <p className="mt-6 max-w-prose text-lead text-ink-2">{t.heroSubtitle}</p>
+          <p className="mt-3 font-display text-h1 font-semibold text-neon">{t.heroTitle}</p>
+          <p className="mt-6 max-w-prose text-lead text-fg-2">{t.heroSubtitle}</p>
           <div className="mt-10 flex flex-wrap gap-3 sm:gap-4">
             <NetButton
               label={t.heroCtaWork}
@@ -41,17 +41,17 @@ export function Hero() {
         </div>
 
         <aside aria-labelledby="about-teaser-title" className="panel p-7 sm:p-8">
-          <h2 id="about-teaser-title" className="label-mono text-amber">
+          <h2 id="about-teaser-title" className="label-mono text-warm">
             {t.aboutTeaserTitle}
           </h2>
-          <p className="mt-4 text-body text-ink-2">{aboutTeaser[locale]}</p>
+          <p className="mt-4 text-body text-fg-2">{aboutTeaser[locale]}</p>
           <a
             href="#about"
             onClick={(e) => {
               e.preventDefault();
               goToSection('about');
             }}
-            className="group mt-6 inline-flex items-center gap-2 font-semibold text-cyan hover:text-cyan-soft"
+            className="group mt-6 inline-flex items-center gap-2 font-semibold text-neon hover:text-neon-soft"
           >
             {t.aboutTeaserCta}
             <ChevronDownIcon className="transition-transform group-hover:translate-y-0.5" />

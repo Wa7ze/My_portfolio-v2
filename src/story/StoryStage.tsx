@@ -1,6 +1,6 @@
 import { memo, type CSSProperties, type FC } from 'react';
 import { GuideLine, initialLayerTransform, TravellingHead } from './journey';
-import { Backdrop, StoryDefs, ThemeWash } from './parts/Defs';
+import { Backdrop, StoryDefs, ToneWash } from './parts/Defs';
 import { scenes } from './scenes';
 import { layerId, STAGE_IDS, type LayerName } from './world';
 
@@ -27,10 +27,10 @@ function SceneLayer({ layer }: { layer: Layer }) {
             data-scene={s.id}
             transform={initialLayerTransform(i, layer)}
             opacity={layer === 'bg' && i > 0 ? 0 : undefined}
-            // Rim light on the bodies takes the scene's theme colour.
-            style={{ '--story-rim': `var(--color-theme-${s.theme})` } as CSSProperties}
+            // Rim light on the bodies: the scene's neon (white-hot core; deep outline in light).
+            style={{ '--story-rim': `var(--color-tube-${s.neon})` } as CSSProperties}
           >
-            {layer === 'bg' && <ThemeWash theme={s.theme} />}
+            {layer === 'bg' && <ToneWash tone={s.tone} />}
             {C && <C />}
           </g>
         ) : null;
@@ -81,13 +81,15 @@ export const StoryStage = memo(function StoryStage() {
               y={-6000}
               width={14000}
               height={14000}
-              className="fill-navy-950"
+              className="fill-night-950"
               opacity={0}
             />
             <SceneLayer layer="top" />
           </g>
         </g>
       </svg>
+      {/* Deep dark edges (STORY.md "Neon city"): a screen-fixed vignette so the neon pops. */}
+      <div className="absolute inset-0" style={{ background: 'var(--vignette)' }} />
     </div>
   );
 });

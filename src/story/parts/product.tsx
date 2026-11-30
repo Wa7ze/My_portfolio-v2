@@ -58,10 +58,10 @@ export function FinishedProduct({ w, h, uid }: { w: number; h: number; uid: stri
       <ellipse cx={30} cy={110} rx={70} ry={40} fill="url(#story-glow-cyan)" opacity={0.3} />
 
       {/* Navbar: glass bar, logo mark + word line, 3 links, a CTA pill. */}
-      <rect width={PRODUCT.w} height={L.nav.h} className="fill-navy-950" fillOpacity={0.55} />
+      <rect width={PRODUCT.w} height={L.nav.h} className="fill-night-950" fillOpacity={0.55} />
       <rect y={L.nav.h - 0.5} width={PRODUCT.w} height={0.5} className="fill-ink" fillOpacity={0.15} />
       <rect x={10} y={4} width={8} height={8} rx={2.5} fill="url(#story-prod-btn)" />
-      <rect x={12.5} y={6.5} width={3} height={3} rx={1} className="fill-navy-950" fillOpacity={0.6} />
+      <rect x={12.5} y={6.5} width={3} height={3} rx={1} className="fill-night-950" fillOpacity={0.6} />
       <rect x={21} y={6.5} width={18} height={3} rx={1.5} className="fill-ink" />
       {[0, 1, 2].map((i) => (
         <rect
@@ -76,7 +76,7 @@ export function FinishedProduct({ w, h, uid }: { w: number; h: number; uid: stri
         />
       ))}
       <rect x={170} y={4} width={34} height={8} rx={4} className="fill-cyan" />
-      <rect x={177} y={7} width={20} height={2} rx={1} className="fill-navy-950" />
+      <rect x={177} y={7} width={20} height={2} rx={1} className="fill-night-950" />
 
       {/* Hero text: eyebrow, 2 headline lines (the second in the accent gradient), 2 lines of body. */}
       <rect x={L.text.x} y={L.text.y - 5} width={26} height={2} rx={1} className="fill-amber" />
@@ -106,7 +106,7 @@ export function FinishedProduct({ w, h, uid }: { w: number; h: number; uid: stri
         cy={L.button.y + L.button.h + 1.5}
         rx={L.button.w / 2}
         ry={2.4}
-        className="fill-theme-orange"
+        className="fill-orange"
         fillOpacity={0.35}
       />
       <rect
@@ -132,7 +132,7 @@ export function FinishedProduct({ w, h, uid }: { w: number; h: number; uid: stri
         width={L.button.w - 20}
         height={2.5}
         rx={1.2}
-        className="fill-navy-950"
+        className="fill-night-950"
       />
       <rect
         x={L.button.x + L.button.w + 6}
@@ -224,11 +224,11 @@ export function FinishedProduct({ w, h, uid }: { w: number; h: number; uid: stri
               width={cardW}
               height={L.cards.h}
               rx={4}
-              className="fill-navy-950"
+              className="fill-night-950"
               fillOpacity={0.5}
             />
             <g clipPath={`url(#${uid}-card-${i})`}>
-              <rect x={x} y={y} width={cardW} height={L.cards.h} className="fill-navy-800" />
+              <rect x={x} y={y} width={cardW} height={L.cards.h} className="fill-night-800" />
               <rect x={x} y={y} width={cardW} height={18} fill={`url(#story-prod-card-${i})`} />
             </g>
             {icon}
@@ -246,7 +246,7 @@ export function FinishedProduct({ w, h, uid }: { w: number; h: number; uid: stri
 export function ProductWireframe({ w, h }: { w: number; h: number }) {
   const { image: im } = L;
   const box = {
-    className: 'fill-navy-700 stroke-ink-3',
+    className: 'fill-night-700 stroke-ink-3',
     fillOpacity: 0.55,
     strokeOpacity: 0.5,
     strokeWidth: 0.8,
@@ -254,7 +254,7 @@ export function ProductWireframe({ w, h }: { w: number; h: number }) {
   const line = { className: 'fill-ink-3', fillOpacity: 0.55 } as const;
   return (
     <Frame w={w} h={h} kind="wireframe">
-      <rect width={PRODUCT.w} height={PRODUCT.h} className="fill-navy-900" />
+      <rect width={PRODUCT.w} height={PRODUCT.h} className="fill-night-900" />
       <rect width={PRODUCT.w} height={L.nav.h} {...box} />
       <rect x={10} y={4} width={8} height={8} rx={2} {...box} />
       <rect x={21} y={6.5} width={18} height={3} rx={1.5} {...line} />

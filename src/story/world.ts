@@ -42,6 +42,7 @@ export const STAGE_IDS = {
   guideLine: 'guide-line',
   guideTravelled: 'guide-line-travelled',
   guideGlow: 'guide-line-glow',
+  guideHalo: 'guide-line-halo',
   head: 'pak',
 } as const;
 

@@ -25,7 +25,7 @@ import type { Pt } from '../world';
 import type { StoryScene } from './types';
 
 /**
- * Section 0, "The idea" (intro + 0.00–0.12), theme BLUE.
+ * Section 0, "The idea" (intro + 0.00–0.12): tone 0 (black / sugar white), cyan neon, a `{ }` sign.
  * The client (shirt, tie; glasses on Pak's head) sits at a desk with one monitor under a bulb.
  * Intro (../intro.ts): hand on the chin while the bulb flickers, then the "aha" as it lights.
  * On scroll the head accelerates off along the line, the arms drop relaxed, and an electric shock
@@ -111,7 +111,7 @@ function Wires() {
   return (
     <g>
       {/* Channel cut through the floor and slab for the data cable. */}
-      <rect x={A_X - 7} y={836} width={14} height={SLAB_RUN_Y - 836 + 4} rx={4} className="fill-navy-950" />
+      <rect x={A_X - 7} y={836} width={14} height={SLAB_RUN_Y - 836 + 4} rx={4} className="fill-night-950" />
       <rect x={A_X - 7} y={836} width={3} height={SLAB_RUN_Y - 836} className="fill-story-shadow" />
       {/* Power strip under the desk: body, sockets, a lit switch. */}
       <rect x={1128} y={824} width={88} height={14} rx={4} className="fill-story-charcoal" />
@@ -217,10 +217,10 @@ const jag = (len: number, seed: number) => {
 };
 
 function Shock() {
-  // Hot white core, theme-blue glow, a short streak behind it (aligned with the travel), crackles.
+  // Hot white core, electric-cyan glow, a short streak behind it (aligned with the travel), crackles.
   return (
     <g id={`${ID}-shock`} opacity={0}>
-      <Glow cx={0} cy={0} rx={56} ry={56} color="blue" />
+      <Glow cx={0} cy={0} rx={56} ry={56} color="cyan" />
       <Glow cx={0} cy={0} rx={26} color="cyan" />
       <ellipse cx={-14} cy={0} rx={18} ry={3.5} className="fill-cyan" fillOpacity={0.55} />
       <circle r={7.5} className="fill-cyan" fillOpacity={0.7} />
@@ -276,14 +276,21 @@ function Sparks() {
 export const s0Idea: StoryScene = {
   id: ID,
   range: [0, 0.12],
-  theme: 'blue',
+  tone: 0,
+  neon: 'cyan',
   role: 'client',
   dock: CLIENT_DOCK,
   head: { depart: 0.034 },
   layers: {
-    Bg: () => <ClientRoomBg theme="blue" />,
+    Bg: () => <ClientRoomBg neon="cyan" sign={{ id: `${ID}-sign`, shape: 'braces', neon: 'cyan' }} />,
     Mid: () => (
-      <ClientRoomMid prefix={ID} pose={CLIENT_BODY} screen={<IdeaScreen />} behindDesk={<Wires />}>
+      <ClientRoomMid
+        prefix={ID}
+        pose={CLIENT_BODY}
+        screen={<IdeaScreen />}
+        behindDesk={<Wires />}
+        ceiling="pink"
+      >
         <Fixings />
         <g data-focal="satellite">
           <Satellite id={SAT_ID} x={SATELLITE.x} y={SATELLITE.y} />

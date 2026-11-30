@@ -14,12 +14,12 @@ export function Approach() {
       <ol className="mt-10 grid gap-4">
         {approach.principles.map((p, i) => (
           <li key={p.title} className="flex gap-4 panel p-6" style={{ marginInlineStart: `${i * 1.5}rem` }}>
-            <span dir="ltr" className="font-mono text-mono font-bold text-amber">
+            <span dir="ltr" className="font-mono text-mono font-bold text-warm">
               #{i + 1}
             </span>
             <div>
-              <p className="font-semibold text-ink">{p.title}</p>
-              <p className="mt-1 font-mono text-mono text-ink-3">{p.body}</p>
+              <p className="font-semibold text-fg">{p.title}</p>
+              <p className="mt-1 font-mono text-mono text-fg-3">{p.body}</p>
             </div>
           </li>
         ))}

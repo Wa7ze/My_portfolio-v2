@@ -39,6 +39,11 @@ export const sections: SectionDef[] = [
 export const visibleSections = sections.filter((s) => s.visible);
 export const navSections = visibleSections.filter((s) => s.navKey !== null);
 
+/** Base tone of a section (STORY.md "Color system"): visible sections alternate 0, 1, 0, … */
+export function sectionTone(id: SectionId): 0 | 1 {
+  return (visibleSections.findIndex((s) => s.id === id) % 2) as 0 | 1;
+}
+
 export function sectionById(id: SectionId): SectionDef {
   const s = sections.find((x) => x.id === id);
   if (!s) throw new Error(`Unknown section ${id}`);

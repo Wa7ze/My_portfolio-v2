@@ -73,19 +73,19 @@ export function LightboxProvider({ children }: { children: ReactNode }) {
       <dialog
         ref={dialogRef}
         aria-label={current?.alt}
-        className="m-auto max-h-[92dvh] max-w-[94vw] overflow-visible bg-transparent p-0 text-ink"
+        className="m-auto max-h-[92dvh] max-w-[94vw] overflow-visible bg-transparent p-0 text-fg"
       >
         {current && (
           <figure className="relative flex flex-col items-center gap-3">
             <img
               src={current.src}
               alt={current.alt}
-              className="max-h-[82dvh] max-w-[94vw] rounded-md border border-line-strong object-contain shadow-panel"
+              className="max-h-[82dvh] max-w-[94vw] rounded-md border border-edge-strong object-contain shadow-panel"
             />
-            <figcaption className="max-w-prose text-center text-mono text-ink-2">
+            <figcaption className="max-w-prose text-center text-mono text-fg-2">
               {current.alt}
               {many && (
-                <span dir="ltr" className="ms-2 font-mono text-ink-3">
+                <span dir="ltr" className="ms-2 font-mono text-fg-3">
                   {index + 1}/{images.length}
                 </span>
               )}

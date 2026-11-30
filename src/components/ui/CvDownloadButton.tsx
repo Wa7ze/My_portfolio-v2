@@ -36,8 +36,8 @@ export function CvDownloadButton({ label, className = '' }: { label: string; cla
       aria-live="polite"
       className={`inline-flex min-h-12 min-w-48 items-center justify-center gap-2.5 rounded-md border px-6 font-display text-body font-semibold transition-colors duration-300 ${
         phase === 'done'
-          ? 'border-ok text-ok'
-          : 'border-cyan/60 bg-navy-900/50 text-cyan hover:border-cyan hover:bg-cyan/10'
+          ? 'border-good text-good'
+          : 'border-neon/60 bg-base-1/50 text-neon hover:border-neon hover:bg-neon/10'
       } ${className}`}
     >
       {phase === 'idle' && (
@@ -56,7 +56,7 @@ export function CvDownloadButton({ label, className = '' }: { label: string; cla
           aria-label={label}
         >
           {[0, 1, 2, 3].map((i) => (
-            <span key={i} className={`h-1 flex-1 rounded-pill ${i < chunks ? 'bg-cyan' : 'bg-cyan/15'}`} />
+            <span key={i} className={`h-1 flex-1 rounded-pill ${i < chunks ? 'bg-neon' : 'bg-neon/15'}`} />
           ))}
         </span>
       )}

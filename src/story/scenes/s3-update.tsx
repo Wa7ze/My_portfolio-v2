@@ -27,7 +27,7 @@ import { STAGE_IDS } from '../world';
 import type { StoryScene } from './types';
 
 /**
- * Section 3, "The update" (0.44–0.62), theme PURPLE.
+ * Section 3, "The update" (0.44–0.62): tone 1, pink neon, a speech-bubble sign, a violet shelf strip.
  * The same room as Section 2 ("me"), with meeting gear: a headset on my head (journey `gear`) and a
  * desk microphone on a boom arm in front of me. Monitor 1: a video call with the client (Pak's head with glasses
  * + tie; this head stays on screen, off the line). Monitor 2: the landing-page mockup (the wireframe
@@ -48,7 +48,7 @@ function MeetingScreen() {
   const { w, h } = DEV_MAIN_SCREEN;
   return (
     <g>
-      <rect width={w} height={h} className="fill-navy-900" />
+      <rect width={w} height={h} className="fill-night-900" />
       <path
         d={`M${w / 2 - 46} ${h} C${w / 2 - 46} ${h - 30} ${w / 2 - 32} ${h - 34} ${w / 2 - 16} ${h - 34} L${w / 2 + 16} ${h - 34} C${w / 2 + 32} ${h - 34} ${w / 2 + 46} ${h - 30} ${w / 2 + 46} ${h} Z`}
         className="fill-story-shirt"
@@ -68,7 +68,7 @@ function MeetingScreen() {
         width={38}
         height={28}
         rx={5}
-        className="fill-navy-700 stroke-cyan"
+        className="fill-night-700 stroke-cyan"
         strokeOpacity={0.3}
       />
       <rect x={w - 34} y={h - 28} width={14} height={12} rx={4} className="fill-cyan" fillOpacity={0.35} />
@@ -79,23 +79,26 @@ function MeetingScreen() {
 export const s3Update: StoryScene = {
   id: ID,
   range: [0.44, 0.62],
-  theme: 'purple',
+  tone: 1,
+  neon: 'pink',
   role: 'dev',
   gear: 'headset',
   dock: DEV_DOCK,
   head: { arrive: 0.462, depart: 0.572 },
   layers: {
-    Bg: () => <DevRoomBg theme="purple" />,
+    Bg: () => (
+      <DevRoomBg neon="pink" strip="violet" sign={{ id: `${ID}-sign`, shape: 'bubble', neon: 'pink' }} />
+    ),
     Mid: () => (
       <g>
         <DevRoomMid
           prefix={ID}
-          theme="purple"
+          neon="pink"
           skin="devMeeting"
           pose={DEV_BODY}
           main={<MeetingScreen />}
           side={<ProductWireframe w={DEV_SIDE_SCREEN.w} h={DEV_SIDE_SCREEN.h} />}
-          mainLight="purple"
+          mainLight="violet"
           onDesk={<DeskMic id={`${ID}-mic`} clampX={DEV_DOCK.x + 76} mouth={MOUTH} />}
         />
         <g data-focal transform={`translate(${BIG_CLOUD.x} ${BIG_CLOUD.y})`}>

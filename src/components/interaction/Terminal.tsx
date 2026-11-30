@@ -129,7 +129,7 @@ export default function Terminal({ onClose }: { onClose: () => void }) {
       aria-label={wire.a11y.terminal}
       dir="ltr"
       data-lenis-prevent
-      className="fixed inset-x-0 bottom-0 z-terminal flex h-[90dvh] flex-col border-t border-cyan bg-navy-950/95 p-4 font-mono text-mono text-ink shadow-panel backdrop-blur-xl md:h-[45dvh]"
+      className="fixed inset-x-0 bottom-0 z-terminal flex h-[90dvh] flex-col border-t border-neon bg-base-0/95 p-4 font-mono text-mono text-fg shadow-panel backdrop-blur-xl md:h-[45dvh]"
     >
       <button
         type="button"
@@ -145,7 +145,7 @@ export default function Terminal({ onClose }: { onClose: () => void }) {
         ))}
       </div>
       <form onSubmit={onSubmit} className="mt-2 flex items-center">
-        <label htmlFor="terminal-input" className="shrink-0 whitespace-pre text-cyan">
+        <label htmlFor="terminal-input" className="shrink-0 whitespace-pre text-neon">
           {T.prompt}
         </label>
         <input
@@ -157,7 +157,7 @@ export default function Terminal({ onClose }: { onClose: () => void }) {
           autoComplete="off"
           autoCapitalize="off"
           spellCheck={false}
-          className="min-w-0 flex-1 bg-transparent text-ink caret-cyan outline-none"
+          className="min-w-0 flex-1 bg-transparent text-fg caret-neon outline-none"
         />
       </form>
     </div>

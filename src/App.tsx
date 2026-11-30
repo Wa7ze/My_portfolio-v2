@@ -7,6 +7,7 @@ import { useIdleWatcher } from './components/interaction/useIdleWatcher';
 import { LatencyCounter } from './components/layout/LatencyCounter';
 import { NavBar } from './components/layout/NavBar';
 import { SkipLink } from './components/layout/SkipLink';
+import { StoryHold } from './components/layout/StoryHold';
 import { StorySpacer } from './components/layout/StorySpacer';
 import { useStorySpacing } from './components/layout/useStorySpacing';
 import { About } from './components/sections/About';
@@ -61,23 +62,37 @@ function Site() {
       <StoryStage />
       <SkipLink />
       <NavBar />
+      {/* Nested holds (src/lib/holds.ts): each level = the section that holds, a short gap, then the
+          rest of the page. The outermost level holds the Contact → Footer transition. */}
       <div data-intro-hide className="relative z-content">
-        <main id="main" tabIndex={-1} className="outline-none">
-          <Hero />
+        <StoryHold>
+          <main id="main" tabIndex={-1} className="outline-none">
+            <StoryHold>
+              <Hero />
+              <StorySpacer />
+              <StoryHold>
+                <About />
+                <StorySpacer />
+                <StoryHold>
+                  <Skills />
+                  <StorySpacer />
+                  <StoryHold>
+                    <Projects />
+                    <Approach />
+                    <StorySpacer />
+                    <StoryHold>
+                      <Experience />
+                      <StorySpacer />
+                      <Contact />
+                    </StoryHold>
+                  </StoryHold>
+                </StoryHold>
+              </StoryHold>
+            </StoryHold>
+          </main>
           <StorySpacer />
-          <About />
-          <StorySpacer />
-          <Skills />
-          <StorySpacer />
-          <Projects />
-          <Approach />
-          <StorySpacer />
-          <Experience />
-          <StorySpacer />
-          <Contact />
-        </main>
-        <StorySpacer />
-        <Footer />
+          <Footer />
+        </StoryHold>
       </div>
       <LatencyCounter />
       <EffectsLayer />

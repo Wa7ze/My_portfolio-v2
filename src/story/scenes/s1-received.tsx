@@ -2,6 +2,7 @@ import { gsap, MotionPathPlugin } from '../../lib/gsap';
 import { GLIDE } from '../lib/glide';
 import { arcCurve, flightRegistry } from '../lib/swervePath';
 import { pakIds } from '../pak/PakHead';
+import { NeonSign } from '../parts/neon';
 import { ContactShadow, Glow, ServerRack, Storey } from '../parts/props';
 import { armSet, armTo, registerArm, type TargetDef } from '../lib/armSolver';
 import { handInit, headAt, makePose, Rig, RigNear, setPose } from '../parts/rig';
@@ -11,7 +12,7 @@ import { SATELLITE_RX } from './s0-idea';
 import type { StoryScene } from './types';
 
 /**
- * Section 1, "Received" (0.12–0.28), theme GREEN.
+ * Section 1, "Received" (0.12–0.28): tone 1 (grey / darker grey), lime neon, a signal sign.
  * A server room: one server with 4 ports (green LEDs). The signal leaves the satellite's dish (on the
  * slab above) and travels along ONE smooth curved arc into the server, emitting radio-wave rings,
  * with a faint dotted arc appearing just ahead of it and fading behind; the ports flash. The ops person (plain casual clothes, no accessories;
@@ -64,7 +65,7 @@ function DistantRacks() {
       <Glow cx={900} cy={60} rx={800} ry={460} color="green" opacity={0.22} />
       {racks.map((x) => (
         <g key={x}>
-          <rect x={x} y={420} width={100} height={420} rx={8} className="fill-navy-800" />
+          <rect x={x} y={420} width={100} height={420} rx={8} className="fill-night-800" />
           {Array.from({ length: 7 }, (_, i) => (
             <circle key={i} cx={x + 78} cy={450 + i * 50} r={3} className="fill-ok" opacity={0.5} />
           ))}
@@ -83,7 +84,7 @@ function Laptop() {
         data-nofocal
         id={`${ID}-laptop-light`}
         d={`M${x + w - 6} ${y - 4} L${x - 40} ${y - 130} L${x - 40} ${y - 20} Z`}
-        className="fill-theme-green"
+        className="fill-ok"
         fillOpacity={0.09}
       />
       <rect
@@ -92,11 +93,11 @@ function Laptop() {
         width={w}
         height={10}
         rx={4}
-        className="fill-navy-600 stroke-cyan"
+        className="fill-night-600 stroke-cyan"
         strokeOpacity={0.3}
       />
       <g transform={`rotate(-14 ${x + w - 6} ${y})`}>
-        <rect x={x + w - 14} y={y - 82} width={12} height={84} rx={4} className="fill-navy-600" />
+        <rect x={x + w - 14} y={y - 82} width={12} height={84} rx={4} className="fill-night-600" />
         <rect x={x + w - 16} y={y - 78} width={4} height={74} rx={2} className="fill-ok" fillOpacity={0.8} />
       </g>
     </g>
@@ -176,19 +177,25 @@ function Signal() {
 export const s1Received: StoryScene = {
   id: ID,
   range: [0.12, 0.28],
-  theme: 'green',
+  tone: 1,
+  neon: 'lime',
   role: 'ops',
   dock: DOCK,
   head: { arrive: 0.155, depart: 0.238 },
   layers: {
-    Bg: () => <DistantRacks />,
+    Bg: () => (
+      <g>
+        <DistantRacks />
+        <NeonSign id={`${ID}-sign`} shape="signal" neon="lime" x={640} y={300} scale={0.8} />
+      </g>
+    ),
     Mid: () => (
-      <Storey>
+      <Storey ceiling="cyan">
         {[0, 1, 2, 3].map((i) => (
           <path
             key={i}
             d={`M${RACK.x + RACK.w} ${RACK.top + 100 + i * 58} C${RACK.x + RACK.w + 40 + i * 10} ${RACK.top + 130 + i * 58} ${RACK.x + RACK.w + 30 + i * 12} ${FLOOR_Y - 40} ${RACK.x + RACK.w + 60 + i * 14} ${FLOOR_Y}`}
-            className={i % 2 ? 'stroke-ok' : 'stroke-navy-600'}
+            className={i % 2 ? 'stroke-ok' : 'stroke-night-600'}
             strokeOpacity={i % 2 ? 0.35 : 1}
             strokeWidth={6}
             fill="none"

@@ -25,7 +25,7 @@ import { STAGE_IDS } from '../world';
 import type { StoryScene } from './types';
 
 /**
- * Section 5, "Delivered" (0.80–1.00), theme YELLOW.
+ * Section 5, "Delivered" (0.80–1.00): tone 1, cyan neon, a check-heart sign, a pink ceiling strip.
  * The same client as Section 0. The head arrives along the line and lands; the glasses appear and the
  * hands go to the keyboard. The zip (launched in Section 4) glides in and lands on the screen with a
  * soft glow pop, unpacking into the finished product (the same component as on the dev's monitors). Pak is satisfied (happy "^^" + smile + a small bounce on the
@@ -56,7 +56,7 @@ function DeliveryScreen() {
       <g id={`${ID}-page`} opacity={0}>
         <FinishedProduct w={SW} h={SH} uid={`${ID}-product`} />
       </g>
-      <rect id={`${ID}-screen-flash`} width={SW} height={SH} className="fill-theme-yellow" opacity={0} />
+      <rect id={`${ID}-screen-flash`} width={SW} height={SH} className="fill-amber-soft" opacity={0} />
     </g>
   );
 }
@@ -64,19 +64,20 @@ function DeliveryScreen() {
 export const s5Delivered: StoryScene = {
   id: ID,
   range: [0.8, 1],
-  theme: 'yellow',
+  tone: 1,
+  neon: 'cyan',
   role: 'client',
   dock: CLIENT_DOCK,
   head: { arrive: 0.836 },
   layers: {
-    Bg: () => <ClientRoomBg theme="yellow" />,
+    Bg: () => <ClientRoomBg neon="cyan" sign={{ id: `${ID}-sign`, shape: 'heart', neon: 'cyan' }} />,
     Mid: () => (
       <g>
         <ClientBulb prefix={ID} dim />
-        <ClientRoomMid prefix={ID} pose={CLIENT_BODY} screen={<DeliveryScreen />}>
+        <ClientRoomMid prefix={ID} pose={CLIENT_BODY} screen={<DeliveryScreen />} ceiling="pink">
           {/* Soft glow pop where the zip lands. */}
           <g id={`${ID}-pop`} opacity={0}>
-            <Glow cx={CLIENT_SCREEN_CENTRE.x} cy={CLIENT_SCREEN_CENTRE.y} rx={260} ry={180} color="yellow" />
+            <Glow cx={CLIENT_SCREEN_CENTRE.x} cy={CLIENT_SCREEN_CENTRE.y} rx={260} ry={180} color="amber" />
           </g>
           <g id={`${ID}-joy`} opacity={0}>
             <Glow cx={CLIENT_DOCK.x} cy={CLIENT_DOCK.y} rx={220} ry={180} color="amber" />

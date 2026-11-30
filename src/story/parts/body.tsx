@@ -11,12 +11,12 @@ import { RIG, type Limb3, type Pose, type Skin } from './skeleton';
  *     discs in the clothing colour bridge every joint at every angle; tapering limbs;
  *   - two-tone cel shading: base + a shadow strip on the side away from the key light (the rooms'
  *     lights are in front of the characters, +x), soft AO where parts overlap, and a rim light in the
- *     scene's theme colour (`--story-rim`, set per scene layer) on the back edge;
+ *     scene's neon (`--story-rim`, set per scene layer) on the back edge;
  *   - clothing detail: collars, plackets, buttons, cuffs, seams, pockets, belt, tie, lapels, hems,
  *     waistbands, shoes with soles and laces;
  *   - folds at the elbows and knees (`-fold` groups) whose opacity follows the bend (armSolver);
  *   - hands with four fingers and a thumb, knuckles and a wrist joint.
- * Colours are theme tokens only. Shadows are navy-tinted (`fill-story-shadow`), never grey.
+ * Colours are tokens only. Shadows use `fill-story-shadow` (a deep near-black).
  */
 
 /* ------------------------------------------------------------------ outfits */
@@ -45,20 +45,20 @@ interface SkinDef {
 const SKINS: Record<Skin, SkinDef> = {
   client: {
     top: 'fill-story-shirt',
-    topLine: 'stroke-navy-950',
+    topLine: 'stroke-night-950',
     sleeve: 'long',
     cuff: 'shirt',
     bottom: 'fill-story-trousers',
-    bottomLine: 'stroke-navy-950',
+    bottomLine: 'stroke-night-950',
     shorts: false,
     shoe: 'leather',
     shoeFill: 'fill-story-leather',
-    sole: 'fill-navy-950',
-    lace: 'stroke-navy-950',
+    sole: 'fill-night-950',
+    lace: 'stroke-night-950',
   },
   ops: {
     top: 'fill-story-ops',
-    topLine: 'stroke-navy-950',
+    topLine: 'stroke-night-950',
     sleeve: 'long',
     cuff: 'rib',
     bottom: 'fill-story-jeans',
@@ -408,7 +408,7 @@ function Cuff({ kind, len, w }: { kind: SkinDef['cuff']; len: number; w: number 
     return (
       <g>
         <rect x={-w / 2 - 0.5} y={len - 16} width={w + 1} height={11} rx={4} className="fill-story-shirt" />
-        <Line d={`M${-w / 2} ${len - 16} L${w / 2} ${len - 16}`} cls="stroke-navy-950" o={0.35} w={1.2} />
+        <Line d={`M${-w / 2} ${len - 16} L${w / 2} ${len - 16}`} cls="stroke-night-950" o={0.35} w={1.2} />
         <circle
           cx={w / 2 - 4}
           cy={len - 10.5}
@@ -432,7 +432,7 @@ function Cuff({ kind, len, w }: { kind: SkinDef['cuff']; len: number; w: number 
           fillOpacity={0.18}
         />
         {[-6, -2, 2, 6].map((x) => (
-          <Line key={x} d={`M${x} ${len - 16} L${x} ${len - 7}`} cls="stroke-navy-950" o={0.25} w={1} />
+          <Line key={x} d={`M${x} ${len - 16} L${x} ${len - 7}`} cls="stroke-night-950" o={0.25} w={1} />
         ))}
       </g>
     );
@@ -532,7 +532,7 @@ function Shoe({ skin, far }: { skin: SkinDef; far: boolean }) {
         <path d={d} className={skin.shoeFill} />
         <path d="M-13 -10 C-17 2 -12 9 -3 9 L6 9 C0 4 -2 -4 0 -12 Z" className={SHADOW} fillOpacity={0.3} />
         {/* Toe cap seam, laces, sole + heel block */}
-        <Line d="M38 -8 C44 -4 46 2 44 9" cls="stroke-navy-950" o={0.4} w={1.2} />
+        <Line d="M38 -8 C44 -4 46 2 44 9" cls="stroke-night-950" o={0.4} w={1.2} />
         <Line d="M14 -11 L24 -8 M18 -12 L27 -9" cls={skin.lace} o={0.55} w={1.4} />
         <rect x={-14} y={8} width={70} height={3.5} rx={1.7} className={skin.sole} />
         <rect x={-14} y={8} width={14} height={6} rx={1.5} className={skin.sole} />
@@ -565,7 +565,7 @@ function Shoe({ skin, far }: { skin: SkinDef; far: boolean }) {
       ))}
       {/* Sole with a tread line */}
       <rect x={-15} y={7} width={72} height={7} rx={3.5} className={skin.sole} />
-      <Line d="M-11 11.5 L52 11.5" cls="stroke-navy-950" o={0.25} w={0.9} />
+      <Line d="M-11 11.5 L52 11.5" cls="stroke-night-950" o={0.25} w={0.9} />
       {far && <path d={d} className={SHADOW} fillOpacity={0.3} />}
     </g>
   );
@@ -723,16 +723,16 @@ function TorsoDetail({ kind, s }: { kind: Skin; s: SkinDef }) {
       return (
         <g>
           {/* Side seam, chest pocket, placket + buttons */}
-          <Line d="M-6 -150 C-8 -110 -6 -60 -4 4" cls="stroke-navy-950" o={0.18} w={1.1} />
+          <Line d="M-6 -150 C-8 -110 -6 -60 -4 4" cls="stroke-night-950" o={0.18} w={1.1} />
           <path
             d="M6 -142 L24 -143 L23 -124 Q15 -121 7 -124 Z"
-            className="fill-none stroke-navy-950"
+            className="fill-none stroke-night-950"
             strokeOpacity={0.3}
             strokeWidth={1.1}
           />
           <Line
             d="M30 -164 C37 -140 35 -110 28 -80 C23 -52 23 -24 23 -8"
-            cls="stroke-navy-950"
+            cls="stroke-night-950"
             o={0.28}
             w={1.2}
           />
@@ -747,8 +747,8 @@ function TorsoDetail({ kind, s }: { kind: Skin; s: SkinDef }) {
             />
           ))}
           {/* Shirt blousing over the belt */}
-          <Line d="M22 -20 Q12 -15 2 -18" cls="stroke-navy-950" o={0.25} w={1.1} />
-          <Line d="M18 -30 Q10 -26 4 -29" cls="stroke-navy-950" o={0.18} w={1} />
+          <Line d="M22 -20 Q12 -15 2 -18" cls="stroke-night-950" o={0.25} w={1.1} />
+          <Line d="M18 -30 Q10 -26 4 -29" cls="stroke-night-950" o={0.18} w={1} />
           {/* Belt + buckle */}
           <path d="M-32 -8 C-10 -6 12 -6 31.5 -9 L31 2 C12 4 -10 4 -31 2 Z" className="fill-story-leather" />
           <rect
@@ -768,7 +768,7 @@ function TorsoDetail({ kind, s }: { kind: Skin; s: SkinDef }) {
             fillOpacity={0.2}
           />
           <path d="M22 -181 L40 -168 L29 -160 Z" className={s.top} />
-          <Line d="M22 -181 L40 -168 L29 -160" cls="stroke-navy-950" o={0.35} w={1} />
+          <Line d="M22 -181 L40 -168 L29 -160" cls="stroke-night-950" o={0.35} w={1} />
           {/* Tie: knot, blade along the chest, stripe shadow, tip */}
           <path d="M30 -175 L42 -175 L40 -165 L33 -165 Z" className="fill-story-tie" />
           <path
@@ -789,16 +789,16 @@ function TorsoDetail({ kind, s }: { kind: Skin; s: SkinDef }) {
               w={1.4}
             />
           ))}
-          <Line d="M33 -165 L40 -165" cls="stroke-navy-950" o={0.35} w={1} />
+          <Line d="M33 -165 L40 -165" cls="stroke-night-950" o={0.35} w={1} />
         </g>
       );
     case 'ops':
       return (
         <g>
-          <Line d="M-6 -150 C-8 -110 -6 -60 -4 -16" cls="stroke-navy-950" o={0.2} w={1.1} />
+          <Line d="M-6 -150 C-8 -110 -6 -60 -4 -16" cls="stroke-night-950" o={0.2} w={1.1} />
           {/* Soft front folds */}
-          <Line d="M28 -70 Q16 -64 6 -68" cls="stroke-navy-950" o={0.22} w={1.2} />
-          <Line d="M30 -48 Q18 -42 10 -46" cls="stroke-navy-950" o={0.16} w={1.1} />
+          <Line d="M28 -70 Q16 -64 6 -68" cls="stroke-night-950" o={0.22} w={1.2} />
+          <Line d="M30 -48 Q18 -42 10 -46" cls="stroke-night-950" o={0.16} w={1.1} />
           {/* Ribbed hem */}
           <path d="M-35 -18 C-10 -15 12 -15 32 -19 L31.5 -2 C12 1 -10 1 -33 -2 Z" className={s.top} />
           <path
@@ -807,7 +807,7 @@ function TorsoDetail({ kind, s }: { kind: Skin; s: SkinDef }) {
             fillOpacity={0.18}
           />
           {Array.from({ length: 12 }, (_, k) => -30 + k * 5.4).map((x) => (
-            <Line key={x} d={`M${x} -15 L${x} -3`} cls="stroke-navy-950" o={0.2} w={1} />
+            <Line key={x} d={`M${x} -15 L${x} -3`} cls="stroke-night-950" o={0.2} w={1} />
           ))}
           {/* Jeans waistband + rivet + belt loop */}
           <path d="M-31 -2 C-10 1 12 1 31 -2 L30 8 L-30 8 Z" className="fill-story-jeans" />

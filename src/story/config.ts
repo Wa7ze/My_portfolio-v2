@@ -12,16 +12,17 @@ export const LENIS_LERP = 0.1;
 /**
  * PACING: total scrollable length of the page, in viewport heights. Story progress maps 1:1 onto it,
  * so every section gets (range × this) vh of scroll at EVERY viewport and locale. The content is
- * stretched to this length with breathing room between content blocks (src/components/layout/
- * StorySpacer.tsx), never by speeding the story up.
+ * held to this length by short gaps plus HOLDS where the content pauses (src/lib/holds.ts), never by
+ * speeding the story up.
  */
 export const STORY_SCROLL_VH = 30;
-/** Smallest breathing gap between content blocks (vh), even when the content alone is long. */
-export const STORY_GAP_MIN_VH = 0.35;
+/** Gap between two content sections (vh): half the old spacing, taller than the header. */
+export const STORY_GAP_VH = 0.24;
+/** How much of the next section peeks in at the bottom while a section holds (vh). */
+export const STORY_PEEK_VH = 0.14;
 
-/** Scene colour themes, in story order (STORY.md "Scene color themes"). */
-export const THEMES = ['blue', 'green', 'orange', 'purple', 'red', 'yellow'] as const;
-export type Theme = (typeof THEMES)[number];
+/** Base tone of a section / scene: alternating black / grey (dark), sugar white / darker grey (light). */
+export type Tone = 0 | 1;
 
 /** Debug-only persistence of the tuning sliders. */
 export const TUNING_KEYS = { scrub: 'story.scrub', lerp: 'story.lerp' } as const;

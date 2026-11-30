@@ -1,26 +1,23 @@
 import { useEffect, useRef } from 'react';
 import { gsap } from '../../lib/gsap';
 import { prefersReducedMotion } from '../../lib/motion';
-import { currentStoryTheme } from '../../story/useStoryProgress';
-import type { Theme } from '../../story/config';
 import { Ink, isEmptyAt, renderAllInk } from './ink';
 
 const INTERACTIVE = 'a, button, [role="button"], summary, label, [data-interactive]';
-const CYAN = '61 224 255'; // --color-cyan as RGB channels for canvas strokes
+const isLight = () => document.documentElement.dataset.theme === 'light';
 
-/** Ink colour per scene theme (theme tokens; the crimson S4 theme uses the brighter SHIP red). */
-function themeColors(): Record<Theme, string> {
-  const css = getComputedStyle(document.documentElement);
-  const v = (name: string) => css.getPropertyValue(name).trim() || '#3de0ff';
-  return {
-    blue: v('--color-theme-blue'),
-    green: v('--color-theme-green'),
-    orange: v('--color-theme-orange'),
-    purple: v('--color-theme-purple'),
-    red: v('--color-story-ship'),
-    yellow: v('--color-theme-yellow'),
-  };
+/** Ink colour (STORY.md "Neon city"): electric cyan; its deeper outline tint on the light theme. */
+const inkCache: Partial<Record<'light' | 'dark', string>> = {};
+function inkColor(): string {
+  const mode = isLight() ? 'light' : 'dark';
+  return (inkCache[mode] ??=
+    getComputedStyle(document.documentElement)
+      .getPropertyValue(mode === 'light' ? '--color-deep-cyan' : '--color-halo-cyan')
+      .trim() || '#00f0ff');
 }
+
+/** The cursor node's colour as RGB channels (canvas strokes with alpha). */
+const nodeRgb = () => (isLight() ? '0 101 122' : '0 240 255');
 
 /**
  * Desktop-mouse-only cursor (legacy lib/widgets/custom_cursor.dart) + cursor ink, on ONE
@@ -49,8 +46,7 @@ export function CustomCursor() {
 
     const html = document.documentElement;
     const ink = new Ink();
-    let colors: Record<Theme, string> | null = null;
-    const color = () => (colors ??= themeColors())[currentStoryTheme()];
+    const color = inkColor;
     let pos: { x: number; y: number } | null = null;
     let hovering = false;
     let pressed = false;
@@ -89,20 +85,20 @@ export function CustomCursor() {
 
     const drawNode = (p: { x: number; y: number }) => {
       if (hovering) {
-        ctx.strokeStyle = `rgb(${CYAN})`;
+        ctx.strokeStyle = `rgb(${nodeRgb()})`;
         ctx.lineWidth = 1.5;
         ctx.beginPath();
         ctx.arc(p.x, p.y, pressed ? 20 : 28, 0, Math.PI * 2);
         ctx.stroke();
       }
       const glow = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, 12);
-      glow.addColorStop(0, `rgb(${CYAN} / 0.45)`);
-      glow.addColorStop(1, `rgb(${CYAN} / 0)`);
+      glow.addColorStop(0, `rgb(${nodeRgb()} / 0.45)`);
+      glow.addColorStop(1, `rgb(${nodeRgb()} / 0)`);
       ctx.fillStyle = glow;
       ctx.beginPath();
       ctx.arc(p.x, p.y, 12, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = `rgb(${CYAN})`;
+      ctx.fillStyle = `rgb(${nodeRgb()})`;
       ctx.beginPath();
       ctx.arc(p.x, p.y, 4, 0, Math.PI * 2);
       ctx.fill();

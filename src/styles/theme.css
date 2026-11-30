@@ -1,34 +1,100 @@
 /*
  * Design tokens: the ONE place colours, type, spacing, radii, shadows, blur, motion and
  * z-index layers are defined. Tailwind v4 turns every token here into utilities
- * (bg-navy-900, text-amber, z-nav, …). Components must use these, never raw hex values.
+ * (bg-base-0, text-neon, z-nav, …). Components must use these, never raw hex values.
  */
 /* `static`: every token is emitted as a CSS variable (the story SVG reads some via var()). */
 @theme static {
-  /* Reset Tailwind's default palette so only our tokens exist (no plain greys, no pure black). */
+  /* Reset Tailwind's default palette so only our tokens exist. */
   --color-*: initial;
 
-  /* Navy backgrounds: #0B1426 (deepest) → #16233F */
-  --color-navy-950: #0b1426;
-  --color-navy-900: #0f1a31;
-  --color-navy-800: #16233f;
-  --color-navy-700: #1e2f52;
-  --color-navy-600: #2a3f69;
+  /* ---------------------------------------------------------------- SITE (themed)
+   * STORY.md "Color system: monochrome base, neon city". Dark is the default; the light values
+   * live in the [data-theme='light'] block below and override these variables.
+   * base-0 / base-1: the two alternating section tones (black / grey; sugar white / darker grey). */
+  --color-base-0: #0a0a0c;
+  --color-base-1: #1a1a1e;
+  /* Panel glass per tone (alpha keeps the story visible behind it) */
+  --color-surface-0: rgb(10 10 12 / 0.74);
+  --color-surface-1: rgb(26 26 30 / 0.74);
+  --color-surface-strong: rgb(14 14 17 / 0.94);
+  /* Text: plain, never glowing (STORY.md). All >= 4.5:1 on both tones (scripts/contrast.mjs). */
+  --color-fg: #f4f3f8;
+  --color-fg-2: #c3c0d0;
+  --color-fg-3: #9a96ac;
+  /* Neon accent as text / fills: the white-hot cyan core (dark) or the deep cyan outline (light). */
+  --color-neon: #b3faff;
+  --color-neon-soft: #e0fdff;
+  --color-on-neon: #0a0a0c;
+  --color-warm: #ffd27a;
+  --color-warm-soft: #ffe9c2;
+  --color-good: #5ef0a8;
+  --color-bad: #ff7a85;
+  --color-edge: rgb(204 252 255 / 0.14);
+  --color-edge-strong: rgb(204 252 255 / 0.32);
 
-  /* Accents */
-  --color-amber: #ffb547;
-  --color-amber-soft: #ffd08a;
-  --color-cyan: #3de0ff;
-  --color-cyan-soft: #9eefff;
+  /* ---------------------------------------------------------------- NEON (shared)
+   * The palette colours are HALO tints, never solid fills. `core-*` = the white-hot core (about 80%
+   * white), `deep-*` = the deeper outline used on light backgrounds. */
+  --color-halo-cyan: #00f0ff;
+  --color-halo-pink: #ff2e88;
+  --color-halo-violet: #b026ff;
+  --color-halo-lime: #b8ff2e;
+  --color-halo-amber: #ffb020;
+  --color-core-cyan: #ccfcff;
+  --color-core-pink: #ffd5e7;
+  --color-core-violet: #efd4ff;
+  --color-core-lime: #f1ffd5;
+  --color-core-amber: #ffefd2;
+  --color-deep-cyan: #00657a;
+  --color-deep-pink: #b0104f;
+  --color-deep-violet: #6e14b0;
+  --color-deep-lime: #4d7300;
+  --color-deep-amber: #8f5600;
+  /* Tube core per theme (story neon + site glows): the core in dark, the deep outline in light. */
+  --color-tube-cyan: var(--color-core-cyan);
+  --color-tube-pink: var(--color-core-pink);
+  --color-tube-violet: var(--color-core-violet);
+  --color-tube-lime: var(--color-core-lime);
+  --color-tube-amber: var(--color-core-amber);
 
-  /* Text: soft white and blue-tinted secondaries (all ≥ 4.5:1 on panel backgrounds) */
-  --color-ink: #eaf0fa;
-  --color-ink-2: #b4c2dc;
-  --color-ink-3: #8f9fc0;
+  /* ---------------------------------------------------------------- STORY ROOMS (themed)
+   * Walls, floors, slabs, desks and furniture flip with the theme; screens, characters and devices
+   * use the fixed art palette below. */
+  --color-env-ceiling: #22222a;
+  --color-env-floor-hi: #2a2a33;
+  --color-env-floor: #18181e;
+  --color-env-floor-lo: #0e0e12;
+  --color-env-slab: #0b0b0e;
+  --color-env-slab-mark: #18181e;
+  --color-env-desk: #2c2c36;
+  --color-env-leg: #22222a;
+  --color-env-furn: #2e2e38;
+  --color-env-furn-2: #18181e;
+  --color-env-shadow: #050507;
+  --color-env-vignette: #000000;
 
-  /* Status (used by protocol badges and toasts) */
+  /* ---------------------------------------------------------------- STORY ART (fixed)
+   * The illustration's own palette: identical in both themes (screens stay dark UI). */
+  --color-night-950: #0c0c10;
+  --color-night-900: #121217;
+  --color-night-800: #18181e;
+  --color-night-700: #23232b;
+  --color-night-600: #303039;
+  --color-amber: #ffb020;
+  --color-amber-soft: #ffe2a8;
+  --color-cyan: #00f0ff;
+  --color-cyan-soft: #ccfcff;
+  --color-ink: #eef0f6;
+  --color-ink-2: #b9bccb;
+  --color-ink-3: #8d90a3;
   --color-ok: #5ef0a8;
   --color-err: #ff7a85;
+  --color-pink: #ff2e88;
+  --color-violet: #b026ff;
+  --color-lime: #b8ff2e;
+  --color-orange: #ff8a3d;
+  --color-blue: #3d8bff;
 
   /* Story illustration (background scenes, src/story). Bluish/warm tones only: no plain grey. */
   --color-story-shirt: #3d5f94;
@@ -52,8 +118,7 @@
   --color-story-leather: #4a2e2a;
   --color-story-sole-light: #dfe6f2;
   --color-story-skin-hi: #ffd2b0;
-  --color-story-shadow: #0b1426;
-  --color-story-desk: #2b4675;
+  --color-story-shadow: #0c0c10;
   --color-story-ship: #ff3d55;
   --color-story-ship-deep: #8e1023;
   --color-story-gold: #ffcf5c;
@@ -74,23 +139,8 @@
   --color-story-product-bg: #1b1442;
   --color-story-product-violet: #5b3df0;
 
-  /* Story scene themes (STORY.md "Scene color themes"), in order. Section 4's scene red is a deep
-     crimson so the SHIP word stays the brightest red on screen. */
-  --color-theme-blue: #3d8bff;
-  --color-theme-green: #3ddc84;
-  --color-theme-orange: #ff8a3d;
-  --color-theme-purple: #a66bff;
-  --color-theme-red: #b3122e;
-  --color-theme-yellow: #ffd447;
-
   --color-transparent: transparent;
   --color-current: currentColor;
-
-  /* Glass panel surfaces (navy with alpha so the story stays visible behind it) */
-  --color-panel: rgb(15 26 49 / 0.72);
-  --color-panel-strong: rgb(11 20 38 / 0.9);
-  --color-line: rgb(61 224 255 / 0.14);
-  --color-line-strong: rgb(61 224 255 / 0.32);
 
   /* Typography */
   --font-display: 'Space Grotesk Variable', 'IBM Plex Sans Arabic', ui-sans-serif, system-ui, sans-serif;
@@ -103,6 +153,9 @@
   --text-display: clamp(2.75rem, 1.6rem + 4.9vw, 5.5rem);
   --text-display--line-height: 1.02;
   --text-display--letter-spacing: -0.03em;
+  /* Header brand (pass 7: noticeably bigger; 18px on phones → 26px from 1280px) */
+  --text-brand: clamp(1.125rem, 0.9rem + 0.9vw, 1.625rem);
+  --text-brand--line-height: 1.1;
   --text-h1: clamp(1.75rem, 1.35rem + 1.7vw, 2.75rem);
   --text-h1--line-height: 1.1;
   --text-h2: clamp(1.5rem, 1.25rem + 1.1vw, 2.25rem);
@@ -132,9 +185,11 @@
   --radius-pill: 999px;
 
   /* Shadows and glows */
-  --shadow-panel: 0 1px 0 0 rgb(234 240 250 / 0.06) inset, 0 24px 60px -24px rgb(5 10 22 / 0.8);
-  --shadow-glow-cyan: 0 0 24px -4px rgb(61 224 255 / 0.55);
-  --shadow-glow-amber: 0 0 28px -6px rgb(255 181 71 / 0.6);
+  /* Layered neon: a sharp bright core plus a wide soft bloom (STORY.md "Neon city"). The values
+     switch with the theme (see the light block below). */
+  --shadow-panel: var(--panel-shadow);
+  --shadow-glow-cyan: var(--glow-cyan);
+  --shadow-glow-amber: var(--glow-amber);
 
   /* Backdrop blur */
   --blur-panel: 14px;
@@ -172,7 +227,6 @@
   --dur-reveal: 500ms;
   --dur-teardown-step: 380ms;
 
-  --bg-gradient: linear-gradient(180deg, var(--color-navy-950) 0%, var(--color-navy-800) 100%);
   --nav-height: 4rem;
 
   /* Content / story split (STORY.md "Layout"): from 1024px the content column ends at
@@ -183,11 +237,119 @@
   --story-opacity: 1;
 }
 
+/* ---------------------------------------------------------------- neon glows (dark default) */
+:root {
+  color-scheme: dark;
+  /* Panel glass tint follows the section tone ([data-tone] in global.css). */
+  --panel-bg: var(--color-surface-0);
+  --panel-shadow: 0 1px 0 0 rgb(204 252 255 / 0.06) inset, 0 24px 60px -24px rgb(0 0 0 / 0.85);
+  /* Text halo for headings and links: a tight core + a wide faint bloom (body text never glows). */
+  --glow-text: 0 0 1px rgb(204 252 255 / 0.9), 0 0 10px rgb(0 240 255 / 0.45), 0 0 28px rgb(0 240 255 / 0.2);
+  --glow-text-soft: 0 0 8px rgb(0 240 255 / 0.3), 0 0 22px rgb(0 240 255 / 0.12);
+  /* Box neon: hairline core ring + halo + bloom (buttons, card borders, header edge). */
+  --glow-cyan:
+    0 0 0 1px rgb(204 252 255 / 0.35), 0 0 14px rgb(0 240 255 / 0.3), 0 0 42px -6px rgb(0 240 255 / 0.18);
+  --glow-pink:
+    0 0 0 1px rgb(255 213 231 / 0.35), 0 0 14px rgb(255 46 136 / 0.3), 0 0 42px -6px rgb(255 46 136 / 0.18);
+  --glow-amber:
+    0 0 0 1px rgb(255 239 210 / 0.35), 0 0 14px rgb(255 176 32 / 0.32), 0 0 40px -6px rgb(255 176 32 / 0.18);
+  --glow-card: 0 0 0 1px rgb(204 252 255 / 0.1), 0 0 22px -8px rgb(0 240 255 / 0.25);
+  --glow-card-hover:
+    0 0 0 1px rgb(204 252 255 / 0.4), 0 0 18px rgb(0 240 255 / 0.28), 0 0 48px -8px rgb(176 38 255 / 0.25);
+  /* Deep dark edges over the story (STORY.md: strong vignettes). */
+  --vignette: radial-gradient(
+    ellipse 75% 70% at 62% 50%,
+    transparent 40%,
+    rgb(0 0 0 / 0.55) 82%,
+    rgb(0 0 0 / 0.85) 100%
+  );
+  --selection: rgb(0 240 255 / 0.3);
+  --backdrop: rgb(0 0 0 / 0.8);
+  /* S4 spotlight (the room dims round the SHIP button). */
+  --spot-mid: 0.75;
+  --spot-edge: 0.9;
+}
+
+/* ---------------------------------------------------------------- light theme
+ * White-hot cores vanish on white, so light neon is the tinted halo + a thin deeper-tinted outline
+ * with soft coloured shadows. Toggle: src/state/theme.tsx (html[data-theme='light']). */
+:root[data-theme='light'] {
+  color-scheme: light;
+  --color-base-0: #faf8f5;
+  --color-base-1: #dcdce0;
+  --color-surface-0: rgb(250 248 245 / 0.8);
+  --color-surface-1: rgb(220 220 224 / 0.8);
+  --color-surface-strong: rgb(246 244 241 / 0.96);
+  --color-fg: #17161c;
+  --color-fg-2: #3e3b4a;
+  --color-fg-3: #56526a;
+  --color-neon: #00657a;
+  --color-neon-soft: #005566;
+  --color-on-neon: #faf8f5;
+  --color-warm: #8a5200;
+  --color-warm-soft: #7a4800;
+  --color-good: #146b40;
+  --color-bad: #b3263a;
+  --color-edge: rgb(0 101 122 / 0.22);
+  --color-edge-strong: rgb(0 101 122 / 0.45);
+  --color-tube-cyan: var(--color-deep-cyan);
+  --color-tube-pink: var(--color-deep-pink);
+  --color-tube-violet: var(--color-deep-violet);
+  --color-tube-lime: var(--color-deep-lime);
+  --color-tube-amber: var(--color-deep-amber);
+  --color-env-ceiling: #c6c5cc;
+  --color-env-floor-hi: #b8b7c0;
+  --color-env-floor: #c9c8cf;
+  --color-env-floor-lo: #d6d5da;
+  --color-env-slab: #cfced4;
+  --color-env-slab-mark: #bdbcc4;
+  --color-env-desk: #b4b1bd;
+  --color-env-leg: #9e9bab;
+  --color-env-furn: #a8a5b3;
+  --color-env-furn-2: #c8c6cf;
+  --color-env-shadow: #4a4756;
+  --color-env-vignette: #6b6878;
+
+  --panel-shadow: 0 1px 0 0 rgb(255 255 255 / 0.6) inset, 0 24px 60px -28px rgb(60 56 80 / 0.35);
+  --glow-text: 0 0 10px rgb(0 240 255 / 0.35), 0 0 22px rgb(0 240 255 / 0.15);
+  --glow-text-soft: 0 0 10px rgb(0 240 255 / 0.22);
+  --glow-cyan:
+    0 0 0 1px rgb(0 101 122 / 0.55), 0 0 14px rgb(0 240 255 / 0.3), 0 4px 22px -6px rgb(0 240 255 / 0.3);
+  --glow-pink:
+    0 0 0 1px rgb(176 16 79 / 0.5), 0 0 14px rgb(255 46 136 / 0.28), 0 4px 22px -6px rgb(255 46 136 / 0.28);
+  --glow-amber:
+    0 0 0 1px rgb(143 86 0 / 0.5), 0 0 14px rgb(255 176 32 / 0.35), 0 4px 22px -6px rgb(255 176 32 / 0.3);
+  --glow-card: 0 0 0 1px rgb(0 101 122 / 0.16), 0 8px 26px -14px rgb(0 240 255 / 0.35);
+  --glow-card-hover:
+    0 0 0 1px rgb(0 101 122 / 0.5), 0 0 16px rgb(0 240 255 / 0.28), 0 8px 40px -10px rgb(176 38 255 / 0.28);
+  --vignette: radial-gradient(
+    ellipse 75% 70% at 62% 50%,
+    transparent 45%,
+    rgb(60 56 80 / 0.12) 82%,
+    rgb(60 56 80 / 0.28) 100%
+  );
+  --selection: rgb(0 240 255 / 0.28);
+  --backdrop: rgb(40 38 52 / 0.55);
+  --spot-mid: 0.32;
+  --spot-edge: 0.5;
+}
+
 /* Below 1024px the content is full width: the story plays behind it, dimmed, and panels get a
    denser glass so text stays comfortably readable. */
+@media (width >= 64rem) {
+  :root {
+    --nav-height: 4.5rem;
+  }
+}
+
 @media (width < 64rem) {
   :root {
     --story-opacity: 0.45;
-    --color-panel: rgb(15 26 49 / 0.82);
+    --color-surface-0: rgb(10 10 12 / 0.84);
+    --color-surface-1: rgb(26 26 30 / 0.84);
+  }
+  :root[data-theme='light'] {
+    --color-surface-0: rgb(250 248 245 / 0.88);
+    --color-surface-1: rgb(220 220 224 / 0.88);
   }
 }

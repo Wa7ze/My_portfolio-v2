@@ -1,6 +1,6 @@
 # STORY_DEV.md: story plumbing and legacy notes
 
-Status: **all six sections built as placeholders, sixth pass** (2026-11-28). Pass 4: PACING (30
+Status: **all six sections built as placeholders, seventh pass** (2026-11-30). Pass 4: PACING (30
 viewport heights of scroll, story spacers, glide speed profile, scrub 1.3), a real arm rig (bone
 chains, 2-bone IK on hand targets, joint limits, contact, desk clearance), Section 4 ending on the
 relief pose. Pass 5: detailed bodies and clothing (`parts/body.tsx`), the fixed arm depth order (near /
@@ -8,7 +8,10 @@ right arm in front of the head via the `near` layer), the dev outfits (black on 
 heart shorts in the meeting) and a true thumbs up. Pass 6: the shock races through pre-placed wires
 (S0), the signal travels one smooth arc with radio-wave rings (S1), detailed props (monitors, the white
 glass-panel PC, the RGB keyboard and mouse, the satellite, the headset and desk mic) and the shared
-finished product (S3 wireframe → S4 monitors → S5 client screen). Awaiting review section by section.
+finished product (S3 wireframe → S4 monitors → S5 client screen). Pass 7: the colour system (monochrome
+base alternating per section, neon city, failing-tube flicker), the light theme + header toggle, half the
+section spacing with HOLDS keeping the story speed, a bigger header title, the desk order PC | MAIN |
+SECONDARY with no overlaps. Awaiting review section by section.
 
 > The story **spec** (what to build) is [`STORY.md`](../STORY.md) at the repo root, maintained by Mazen.
 > This file is the **how**: architecture, scene contract and legacy inputs. Read CLAUDE.md, STORY.md and
@@ -16,36 +19,47 @@ finished product (S3 wireframe → S4 monitors → S5 client screen). Awaiting r
 
 ## Architecture
 
-| Piece           | File                                | Notes                                                                                                                                                                          |
-| --------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Stage           | `src/story/StoryStage.tsx`          | Fixed, full viewport, `z-story`, `pointer-events: none`, `aria-hidden`. One `<svg viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">`. Dimmed below 1024px.         |
-| Tuning          | `src/story/config.ts`               | `STORY_SCRUB_SMOOTHING`, `LENIS_LERP`, `STORY_SCROLL_VH`, `THEMES`. `?debug` sliders override (localStorage).                                                                  |
-| Layout frame    | `src/story/layout.ts`               | `#story-frame`: focal box → the story's focal area (right; left in RTL), scaled, mirrored in RTL. `safeRange()` = the visible local x range minus the 4% margins.              |
-| World + camera  | `src/story/world.ts`, `journey.tsx` | Vertical: scene _i_ is a floor at world y = _i_ × 1080. A scrubbed camera pans DOWN between floors while the head travels on the line.                                         |
-| Journey         | `src/story/journey.tsx`             | Builds the ONE `#guide-line` through every head point, the ONE head (`#pak`, always on the line) and the camera.                                                               |
-| Master timeline | `src/story/useStoryProgress.tsx`    | Duration **1** (position = page progress), `ScrollTrigger { …, scrub: STORY_SCRUB_SMOOTHING }`. `gsap.matchMedia()` (full/reduced). Rebuilt when the safe range changes.       |
-| Intro           | `src/story/intro.ts`                | Section 0 part A: time-based, ~3s; the client thinks (hand on chin) in the flicker, then "I've got it!" as the bulb lights. `lenis.stop()` while playing; scrolling skips it.  |
-| Pak             | `src/story/pak/PakHead.tsx`         | Port of `legacy/lib/scene/pak/pak_painter.dart` (head) + glasses, "!", brows, talk, "o" mouth, relieved, happy, smile, a velocity `speed` group.                               |
-| Bodies          | `parts/rig.tsx`, `parts/body.tsx`   | `rig.tsx`: kinematics (torso/legs poses `poseTo`, hand shapes, idle groups). `body.tsx`: the drawing (outfits, cel shading, hands, shoes, folds). `skeleton.ts`: bone lengths. |
-| Arm solver      | `src/story/lib/armSolver.ts`        | Per-frame 2-bone IK with joint limits: the timeline tweens each hand's TARGET state (`armTo`), the solver places shoulder, elbow, wrist. Routes hands round the desk edge.     |
-| Pacing          | `useStorySpacing.ts`, `StorySpacer` | `aria-hidden` gaps between content blocks, sized at runtime so the page scrolls exactly `STORY_SCROLL_VH` (30) viewport heights at every width and locale.                     |
-| Glide           | `src/story/lib/glide.ts`            | `story.glide` ease (trapezoid speed: 22% ramps, constant glide, peak 1.28× the average) for trips, camera and flights.                                                         |
-| Idle driver     | `src/story/lib/idle.ts`             | One ticker: `value = gate(progress) × amp × wave(time)` on dedicated idle groups.                                                                                              |
-| Flights         | `lib/flight.ts`, `lib/wire.ts`      | Zip: `fly()` along `swerveCurve()` with banking. Shock: `routedPath()` wire + `surgeEase()`. Signal: `arcCurve()` (`lib/swervePath.ts`).                                       |
-| Parts           | `src/story/parts/`                  | `Defs`, `props`, `devices` (monitor, PC, keyboard, mouse, mic), `satellite`, `product` (the finished product + wireframe), `rooms` (client S0/S5, dev S2–S4, pose libraries).  |
-| Debug           | `src/story/DebugOverlay.tsx`        | `?debug`: progress, markers, scrub slider, detach, story-only, **scrub + Lenis lerp sliders** (+ reset), scene windows. `window.__story` (journey, flights, frame…).           |
+| Piece           | File                                 | Notes                                                                                                                                                                          |
+| --------------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Stage           | `src/story/StoryStage.tsx`           | Fixed, full viewport, `z-story`, `pointer-events: none`, `aria-hidden`. One `<svg viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">`. Dimmed below 1024px.         |
+| Tuning          | `src/story/config.ts`                | `STORY_SCRUB_SMOOTHING`, `LENIS_LERP`, `STORY_SCROLL_VH`, `STORY_GAP_VH`, `STORY_PEEK_VH`. `?debug` sliders override.                                                          |
+| Layout frame    | `src/story/layout.ts`                | `#story-frame`: focal box → the story's focal area (right; left in RTL), scaled, mirrored in RTL. `safeRange()` = the visible local x range minus the 4% margins.              |
+| World + camera  | `src/story/world.ts`, `journey.tsx`  | Vertical: scene _i_ is a floor at world y = _i_ × 1080. A scrubbed camera pans DOWN between floors while the head travels on the line.                                         |
+| Journey         | `src/story/journey.tsx`              | Builds the ONE `#guide-line` through every head point, the ONE head (`#pak`, always on the line) and the camera.                                                               |
+| Master timeline | `src/story/useStoryProgress.tsx`     | Duration **1** (position = page progress), `ScrollTrigger { …, scrub: STORY_SCRUB_SMOOTHING }`. `gsap.matchMedia()` (full/reduced). Rebuilt when the safe range changes.       |
+| Intro           | `src/story/intro.ts`                 | Section 0 part A: time-based, ~3s; the client thinks (hand on chin) in the flicker, then "I've got it!" as the bulb lights. `lenis.stop()` while playing; scrolling skips it.  |
+| Pak             | `src/story/pak/PakHead.tsx`          | Port of `legacy/lib/scene/pak/pak_painter.dart` (head) + glasses, "!", brows, talk, "o" mouth, relieved, happy, smile, a velocity `speed` group.                               |
+| Bodies          | `parts/rig.tsx`, `parts/body.tsx`    | `rig.tsx`: kinematics (torso/legs poses `poseTo`, hand shapes, idle groups). `body.tsx`: the drawing (outfits, cel shading, hands, shoes, folds). `skeleton.ts`: bone lengths. |
+| Arm solver      | `src/story/lib/armSolver.ts`         | Per-frame 2-bone IK with joint limits: the timeline tweens each hand's TARGET state (`armTo`), the solver places shoulder, elbow, wrist. Routes hands round the desk edge.     |
+| Pacing          | `useStorySpacing.ts`, `lib/holds.ts` | Short gaps (`StorySpacer`) + nested sticky HOLDS (`StoryHold`): the page scrolls exactly `STORY_SCROLL_VH` (30) viewport heights at every width and locale.                    |
+| Glide           | `src/story/lib/glide.ts`             | `story.glide` ease (trapezoid speed: 22% ramps, constant glide, peak 1.28× the average) for trips, camera and flights.                                                         |
+| Idle driver     | `src/story/lib/idle.ts`              | One ticker: `value = gate(progress) × amp × wave(time)` on dedicated idle groups.                                                                                              |
+| Flights         | `lib/flight.ts`, `lib/wire.ts`       | Zip: `fly()` along `swerveCurve()` with banking. Shock: `routedPath()` wire + `surgeEase()`. Signal: `arcCurve()` (`lib/swervePath.ts`).                                       |
+| Parts           | `src/story/parts/`                   | `Defs`, `props`, `devices`, `satellite`, `product`, `rooms`, `neon` (NeonStroke / NeonStrip / NeonSign + `neonFlicker`).                                                       |
+| Debug           | `src/story/DebugOverlay.tsx`         | `?debug`: progress, markers, scrub slider, detach, story-only, **scrub + Lenis lerp sliders** (+ reset), scene windows. `window.__story` (journey, flights, frame…).           |
 
 ## Pacing (STORY.md "PACING")
 
-- **Extra scroll by spacing, not pinning.** `<StorySpacer />` sits between Hero | About | Skills |
-  Projects (+Approach) | Experience | Contact | Footer (6 gaps + 1 before the footer).
-  `useStorySpacing()` measures the content and sets `--story-gap` so that the scrollable length is
-  **exactly 30 viewport heights** (`STORY_SCROLL_VH`), with each gap at least 0.35 vh. A ResizeObserver
-  (content) + resize listener re-measure, then `ScrollTrigger.refresh()`. Measured: 30.0 vh at 1920,
-  1440, 1280 and 375, EN and AR. The gaps are where the story shows through, un-dimmed by panels.
-- At 30 vh, 0.01 progress = 0.3 vh; one 100px wheel step = 0.0031 progress at 1080px high.
+- **Story speed is fixed by scroll length**: the page always scrolls **exactly 30 viewport heights**
+  (`STORY_SCROLL_VH`), so 0.01 progress = 0.3 vh at every width and locale.
+- **Pass 7: half the spacing, plus holds.** The gap between two content sections is now `STORY_GAP_VH`
+  (24 vh, at least 96px: taller than the header). The page would then scroll less than 30 vh, so the
+  missing scroll is spent in **holds**: the content pauses while the story keeps playing.
+  - Structure (`App.tsx`): nested `<StoryHold>` levels. Each level = a sticky stack holding [the section,
+    a gap, the next level], followed by a "room" div that gives it its hold length. The outermost level
+    wraps `<main>` + gap + footer, so the Contact → Footer transition holds too. 6 holds in all.
+  - `useStorySpacing()` sets each stack's sticky `top` = min(header + 16, vh − peek − next section's top
+    padding − gap − section height): a tall section holds with its END on screen and the next section's
+    content peeking in over the bottom 14 vh (`STORY_PEEK_VH`); a short one holds just under the header.
+    The previous section is always fully gone above the header.
+  - The 6 holds share the missing scroll equally: 3.4 vh each at 1920×1080, 2.4 at 1280×800, about 2 on a
+    phone.
+  - Positions: sticky elements report their CURRENT position, so scroll targets go through `lib/holds.ts`
+    (`scrollTopFor(el)`: the static layout read with sticky off, then a search over the hold model). Nav
+    links, the `#hash` jump and the Projects card scroll use it.
+  - The section reveal fires as soon as a section is on screen (the peek must show content).
 - Per section: S0 3.6 vh, S1 4.8, S2 4.8, S3 5.4, S4 5.4, S5 6.0. Trips: 1.8–3.6 vh. Flights: shock 1.8,
-  signal 1.9, zip 5.6.
+  signal 1.9, zip 5.6 (identical to pass 6: the holds keep the story speed).
 - **Speed profile**: the head's trips, the camera pan and the flights all use `story.glide`
   (`lib/glide.ts`): a trapezoid speed profile, so nothing rushes mid-way (power2.inOut peaked at 2×
   the average speed). Worst horizontal move per 100px wheel step: 14% vw at 1920, 19% at 1280
@@ -82,21 +96,24 @@ is the middle of the band. The `?debug` sliders still override both (localStorag
   (debounced resize; progress is preserved by ScrollTrigger).
 - **Below 1024px**: content full width, stage dimmed (`--story-opacity: 0.45`), denser panel glass,
   focal box centred and scaled to the width.
-- **Header brand**: "Life of a Request" / "حياة طلب" (`ui.brand`).
+- **Header brand**: "Life of a Request" / "حياة طلب" (`ui.brand`), `text-brand` (18px on phones → 26px
+  from 1280px) with a neon halo; the bar is 64px, 72px from 1024px (`--nav-height`, `layout.ts`).
 
 ### Layers and draw order
 
-screen-fixed backdrop → `#story-frame` → `#story-intro-zoom` → every scene's **bg** (theme wash + room
-background, parallax 0.6×) → **guide line** (behind the furniture) → every **mid** (1×) → Pak's head →
-every **near** (1×: the characters' near / right arms, in front of the head) → every **fg** (1.2×) →
-intro dark screen → every **top** (bulb, shock, signal, zip, white flash).
-Bg layers fade by camera distance, which also **cross-fades the scene themes** between floors.
+screen-fixed backdrop (base-0) → `#story-frame` → `#story-intro-zoom` → every scene's **bg** (tone wash
+
+- room background + neon sign, parallax 0.6×) → **guide line** (behind the furniture) → every **mid** (1×) → Pak's head →
+  every **near** (1×: the characters' near / right arms, in front of the head) → every **fg** (1.2×) →
+  intro dark screen → every **top** (bulb, shock, signal, zip, white flash).
+  Bg layers fade by camera distance, which also **blends the floor tones** softly between floors. A
+  screen-fixed vignette (`--vignette`) over the stage gives the deep dark edges.
 
 ### Scene contract (`src/story/scenes/types.ts`)
 
 ```ts
 {
-  id, range, theme,                      // theme: blue | green | orange | purple | red | yellow
+  id, range, tone, neon,                 // tone: 0 | 1 (alternating base); neon: cyan | pink | violet | lime | amber
   layers: { Bg?, Mid, Near?, Fg?, Top? }, // LOCAL 1920×1080; data-focal main points; Near = near arms
   role: 'client' | 'ops' | 'dev',        // client ⇒ glasses while docked
   dock: { x, y, tilt? },                 // head point on the body (headAt(hip, pose)); the line passes through it
@@ -136,8 +153,8 @@ Bg layers fade by camera distance, which also **cross-fades the scene themes** b
   line between stops on the neck arc, with the same timing and ease as the torso lean.
 - **Velocity squash**: an inner `speed` group, ticker-driven from the head's measured speed (the
   legacy "fast" mood). It is not a scrubbed property.
-- **Style**: dashed = ahead; solid + glow (dashoffset) = travelled. All three strokes use a vertical
-  userSpace gradient in the scene themes, so the line takes each floor's colour and blends between them.
+- **Style** (pass 7): a white-hot neon tube. Dashed `tube-cyan` = ahead; travelled = a near-white core
+  (`tube-cyan`) inside a faint cyan halo and a wider, fainter hot-pink one (3 dash-offset strokes).
 
 ## Travelling objects (STORY.md "Travelling objects")
 
@@ -153,7 +170,7 @@ Each has its own motion; none follows the guiding line. All three are scrubbed a
 - **The satellite stays in the slab gap** under the client's floor: the camera is already panning down
   when the shock arrives (0.100) and the signal leaves (0.108), so a higher satellite would be off screen.
   Hence the route: down through the floor, then up into the satellite.
-- **The shock**: a hot white core + theme-blue glow + a short streak (`autoRotate` along the wire) and 3
+- **The shock**: a hot white core + electric-cyan glow + a short streak (`autoRotate` along the wire) and 3
   crackle sets flickering on an idle loop. It moves with `motionPath` on wire A, eased by
   `surgeEase(19)`: a seeded, monotonic speed profile with 3 stutters and 3 bursts.
 - **Arcs**: at every corner, clip and the grommet (7 points), a burst of jagged arcs pops exactly when the
@@ -194,9 +211,13 @@ Same cel-shaded style as the bodies (base, navy shadow strip, highlight edge, co
   two glare bands, and the screen's light on the wall and a lit strip on the desk (`${id}-light`).
   Screen = `screenSize(w, h)` (w − 14 × h − 16). Dev desk: MAIN 230×150 at cx 985 (screen 216×134, the
   same as the client's) and SECONDARY 184×124 at cx 1166, `angled` (a slight perspective), behind it.
+  **Pass 7 desk order** (STORY.md): PC 800–888 | 16 | MAIN 904–1134 (cx 1019) | 28 | SECONDARY 1162–1338
+  (176×120, cx 1250); desk 790–1345. The PC stands at the back-left corner, so the keyboard and the near
+  arm pass in front of its lower part. Checked: `devicesClear` (gaps ≥ 12 units between the bezels,
+  stands and the PC shell, `[data-device]`, S2–S4, EN + AR).
   Content: S2 editor (tabs, gutter, syntax colours, caret) + terminal; S3 meeting + wireframe; S4 editor
   / build → finished product.
-- **PC tower** (`PcTower`, 92×200, x 1240): white shell with vents, front mesh and LED; a glass panel
+- **PC tower** (`PcTower`, 88×200, x 800): white shell with vents, front mesh and LED; a glass panel
   showing the motherboard (VRMs, slots), a tower cooler + fan, 4 RGB RAM sticks, a GPU with 2 fans,
   2 front + 1 rear fans, a PSU shroud, braided cables. Idle (`pcIdle`): the fans spin, the RGB spill
   cross-fades purple → cyan → blue.
@@ -226,19 +247,39 @@ Same cel-shaded style as the bodies (base, navy shadow strip, highlight edge, co
 - Checked: the S4 and S5 product markup is identical (uid stripped) and the two crops differ by ≤ 2% of
   pixels (only the rooms' light over the glass differs); `product-side-by-side.png`.
 
-## Scene colour themes
+## Colour system (STORY.md "Color system: monochrome base, neon city")
 
-| S   | Theme  | Token                                                                                         |
-| --- | ------ | --------------------------------------------------------------------------------------------- |
-| 0   | blue   | `--color-theme-blue` #3D8BFF                                                                  |
-| 1   | green  | `--color-theme-green` #3DDC84                                                                 |
-| 2   | orange | `--color-theme-orange` #FF8A3D                                                                |
-| 3   | purple | `--color-theme-purple` #A66BFF                                                                |
-| 4   | red    | `--color-theme-red` #B3122E (deep crimson; SHIP stays `--color-story-ship` #FF3D55, brighter) |
-| 5   | yellow | `--color-theme-yellow` #FFD447                                                                |
+Tokens: `src/styles/theme.css` only. The per-scene colour themes are gone.
 
-`ThemeWash` (Defs) is added to every bg layer automatically: a tinted vertical gradient plus a
-key-light glow. Room glows and the pendant lamp use the theme; story objects keep their own colours.
+- **Site (themed)**: `base-0/1` (black #0A0A0C / grey #1A1A1E; light: sugar white #FAF8F5 / darker grey
+  #DCDCE0), `surface-0/1` (panel glass per tone; `[data-tone]` on each section sets `--panel-bg`),
+  `fg*` (plain text), `neon` / `warm` / `good` / `bad` (accents, text-safe), `edge*`. Light values live in
+  `:root[data-theme='light']`. Contrast: `node scripts/contrast.mjs` (all ≥ 4.5:1 on both tones).
+- **Neon**: `halo-*` = the palette colours (halo tints only), `core-*` = white-hot cores, `deep-*` = the
+  deeper outline for light backgrounds, `tube-*` = core in dark / deep in light. Site glows: `--glow-text`,
+  `--glow-cyan`, `--glow-card(-hover)` (headings, links, buttons, card borders, the header edge).
+- **Story**: `ToneWash` paints each floor in its tone (S0 0, S1 1, S2 0, …). The art palette (`night-*`,
+  `ink`, `cyan`, story-* clothing and props) is fixed in both themes so screens stay dark UI; room
+  surfaces (walls, floors, slabs, desks, chairs, shelves, frames) use the themed `env-*` tokens.
+- **Neon city** (`parts/neon.tsx`): `NeonStroke` = bloom + halo + core, no filters. Per floor:
+
+  | S   | Tone | Neon (rim, room glow, lamp) | Sign (flickers) | Strip                                    |
+  | --- | ---- | --------------------------- | --------------- | ---------------------------------------- |
+  | 0   | 0    | cyan                        | `{ }`           | pink ceiling                             |
+  | 1   | 1    | lime                        | signal arcs     | cyan ceiling                             |
+  | 2   | 0    | violet                      | `</>`           | cyan under the desk                      |
+  | 3   | 1    | pink                        | speech bubble   | violet shelf                             |
+  | 4   | 0    | amber                       | lightning bolt  | cyan floor (no red neon: SHIP stays red) |
+  | 5   | 1    | cyan                        | heart + check   | pink ceiling                             |
+
+  Monitors get a neon bezel edge. Signs are symbols only (nothing to mirror in RTL).
+
+- **Flicker** (`neonFlicker`, idle, seeded per sign): every 5–14 s a double blink (2 dips in ~260 ms) or
+  a dim-and-recover; ≤ 2 flashes in any second; only the 6 signs; none under reduced motion. Checked by
+  `scripts/check-pass7.mjs flicker`.
+- **Light theme toggle**: `state/theme.ts` + the header button (`data-theme-toggle`); `index.html` applies
+  the saved theme before first paint. The S4 spotlight dims less on light (`--spot-*`).
+- **Cursor ink**: electric cyan (`halo-cyan`; `deep-cyan` on light).
 
 ## Bodies and arms (`parts/rig.tsx`, `parts/body.tsx`, `parts/rooms.tsx`, `lib/armSolver.ts`, `lib/idle.ts`)
 
@@ -250,7 +291,7 @@ Every part is drawn in its own bone frame (bone along +y), so clothes follow the
   the clothing colour bridge each joint at any angle; the limbs taper.
 - **Cel shading**: base + a navy shadow strip (`fill-story-shadow`) on the back edge of every part (the
   rooms' key lights are in front of the characters), soft AO (`#story-shadow`) under the chin, at sleeve
-  and shorts hems and at the lap, and a rim light on the back edge in the scene's theme colour
+  and shorts hems and at the lap, and a rim light on the back edge in the scene's neon
   (`--story-rim`, set per scene layer by `StoryStage`). The far limbs get an extra navy overlay.
 - **Folds follow the pose**: `${rig}-arm{N,F}-fold` / `-leg{N,F}-fold` crease groups; the arm solver's
   per-frame pass sets their opacity from the elbow flexion (30° → 120°) and the knee bend (25° → 95°).
@@ -388,6 +429,11 @@ There is no intro, no idles and no Lenis, and the timeline holds **instant key f
 - **site** (`node scripts/shoot-site.mjs [base] [outDir]`, not the story): reload → top + intro; `#hash`
   → intro, then a smooth scroll; reduced-motion jump; favicon, manifest and site name (EN + AR); the
   cursor ink sequence (trail timing, a face drawn on empty space surviving a 300px scroll, fading, rules).
+- **checks (pass 7)**: `toneOrder` (the dominant floor at each section centre is s0…s5, its tone
+  alternates 0/1 and paints base-0/base-1) and `devicesClear`. `THEME=light` shoots the light theme.
+- **pass 7 site** (`node scripts/check-pass7.mjs [base] [outDir] [all|holds|flicker|theme|fullpage]`):
+  holds (30 vh, 6 holds, next section peeks, previous gone, nav lands; 1920/1280/375 × EN/AR), flicker,
+  theme toggle (default dark, remembered, no flash), full-page + journey screenshots in both themes.
 - **checks (pass 6)**: `shockOnWire` (the shock within 1 unit of wire A at every 0.0005 of 0.040–0.100;
   the shock is exempt from `smoothFlights`, its wire has deliberate r = 14 corners), `signalOneArc`
   (the signal path never changes turning direction); the replay sample includes the wire wake, an arc,
@@ -414,9 +460,10 @@ At 30 vh of scroll, 0.01 progress = 0.3 vh.
 ## Open points for review
 
 - Mobile: centred and dimmed (accepted in pass 2). Story gaps are full-width breaks between panels.
-- Pacing is by spacing (gaps), not pinning; switch only if you prefer panels to hold still.
+- Pacing: short gaps + holds (pass 7). Each hold is ~3.4 vh of scroll at 1920 where only the story moves.
 - No `pak_head_happy.png` was provided; the smile + `^^` overlay is used (S4 relief, S5).
-- S4: the keyboard slides right (cx 1062) so the SHIP word stays within the arm's reach.
+- S4: the keyboard slides right (cx 1062, under the main monitor) so the SHIP word stays within the arm's
+  reach; with the PC first, the SHIP word now stands in front of the PC's lower part.
 - S0: the satellite stays in the slab gap (camera timing), so wire A goes down through the floor and then
   UP into it, rather than up a wall.
 - S5: no badge or check overlay on the client's screen (the product itself is the payoff).

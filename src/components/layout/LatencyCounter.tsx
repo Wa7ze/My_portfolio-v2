@@ -20,7 +20,7 @@ export function LatencyCounter() {
       aria-hidden="true"
       dir="ltr"
       className={`pointer-events-none fixed end-4 bottom-4 z-nav rounded-pill border px-3 py-1 font-mono text-mono tabular-nums backdrop-blur-md transition-colors md:top-20 md:bottom-auto ${
-        ended ? 'border-ok/60 bg-navy-950/80 text-ok' : 'border-line bg-navy-950/70 text-ink-3'
+        ended ? 'border-good/60 bg-base-0/80 text-good' : 'border-edge bg-base-0/70 text-fg-3'
       }`}
     >
       {label}

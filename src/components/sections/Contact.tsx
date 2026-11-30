@@ -38,7 +38,7 @@ export function Contact() {
       <div className="grid gap-6 @4xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
         <div className="panel p-7 sm:p-10">
           <SectionHeading id="contact-title">{t.contactTitle}</SectionHeading>
-          <p className="mt-4 max-w-prose text-lead text-ink-2">{t.contactSubtitle}</p>
+          <p className="mt-4 max-w-prose text-lead text-fg-2">{t.contactSubtitle}</p>
           <NetButton
             className="mt-8"
             label={t.contactEmailLabel}
@@ -53,16 +53,16 @@ export function Contact() {
               <li key={link.id}>
                 <NetLink
                   href={link.url}
-                  className="group flex items-center gap-4 rounded-md border border-line bg-navy-950/40 p-4 transition-colors hover:border-cyan"
+                  className="group flex items-center gap-4 rounded-md border border-edge bg-base-0/40 p-4 transition-colors hover:border-neon"
                 >
-                  <span className="grid size-10 shrink-0 place-items-center rounded-pill bg-cyan/10 text-xl text-cyan">
+                  <span className="grid size-10 shrink-0 place-items-center rounded-pill bg-neon/10 text-xl text-neon">
                     {tileIcon[link.id]}
                   </span>
                   <span className="min-w-0">
-                    <span className="block label-mono text-ink-3">{t[tileLabel[link.id]] as string}</span>
+                    <span className="block label-mono text-fg-3">{t[tileLabel[link.id]] as string}</span>
                     <span
                       dir="ltr"
-                      className="block truncate font-mono text-mono text-cyan group-hover:text-cyan-soft"
+                      className="block truncate font-mono text-mono text-neon group-hover:text-neon-soft"
                     >
                       {link.value}
                     </span>
@@ -74,15 +74,15 @@ export function Contact() {
         </div>
 
         <aside className="flex flex-col panel p-7 sm:p-8" aria-labelledby="cv-title">
-          <h3 id="cv-title" className="font-display text-h2 font-semibold text-ink">
+          <h3 id="cv-title" className="font-display text-h2 font-semibold text-fg">
             {t.cvSectionTitle}
           </h3>
-          <p className="mt-2 text-body text-ink-2">{t.cvSectionSubtitle}</p>
+          <p className="mt-2 text-body text-fg-2">{t.cvSectionSubtitle}</p>
           <button
             type="button"
             onClick={() => openLightbox([{ src: cv.full, alt: t.cvSectionTitle }])}
             aria-label={`${t.cvSectionTitle} — ${t.cvSectionSubtitle}`}
-            className="group relative mt-6 block overflow-hidden rounded-md border border-line bg-navy-950 hover:border-cyan"
+            className="group relative mt-6 block overflow-hidden rounded-md border border-edge bg-base-0 hover:border-neon"
           >
             <img
               src={cv.thumb}
@@ -93,14 +93,14 @@ export function Contact() {
               height={621}
               className="aspect-[1200/1552] w-full object-cover object-top opacity-90 transition group-hover:opacity-100"
             />
-            <span className="absolute end-3 top-3 grid size-9 place-items-center rounded-pill bg-navy-950/85 text-cyan">
+            <span className="absolute end-3 top-3 grid size-9 place-items-center rounded-pill bg-base-0/85 text-neon">
               <ExpandIcon />
             </span>
           </button>
           <a
             href={links.cv}
             download={links.cvDownloadName}
-            className="mt-6 inline-flex min-h-12 items-center justify-center rounded-md bg-amber px-6 font-semibold text-navy-950 shadow-glow-amber transition-colors hover:bg-amber-soft"
+            className="mt-6 inline-flex min-h-12 items-center justify-center rounded-md bg-warm px-6 font-semibold text-on-neon shadow-glow-amber transition-colors hover:bg-warm-soft"
           >
             {t.downloadCvTitle}
           </a>

@@ -59,7 +59,7 @@ characters with real detail, in a clean flat-illustration style:
   and elbows, and hands with four fingers and a thumb, knuckle hints and proper wrist joints.
 - Shading: two-tone cel shading on every part (base plus shadow), consistent with the scene's light
   direction, soft ambient-occlusion shadows where limbs and clothes overlap, and a subtle rim light
-  in the scene's theme color.
+  in neon (see the color system).
 - Clothing detail: collars, plackets and buttons on shirts, cuffs, seams, pockets, belt and buckle,
   a tie knot and tie tip, a suit jacket with lapels and buttons, t-shirt hems and sleeve edges, and
   shorts with a waistband and hem. Fabric folds and wrinkles where clothes bend (elbows, waist,
@@ -120,9 +120,12 @@ Motion:
   overlay so I can find the best feel myself. Report the values you settled on.
 - PACING (mandatory): the story must play SLOWLY and calmly. The current speed is far too fast:
   cut the amount of animation per scroll input to roughly a third.
-  - Each story section gets at least about 2 viewport heights of scroll. If the page content is too
-    short for that, add vertical breathing room between content sections (or pin a section while
-    its scene plays) instead of speeding the story up. Propose the approach in plan mode.
+  - SECTION SPACING: the empty space between content sections is HALF of what it was. While reading
+    a section, the top of the NEXT section is visible at the bottom of the screen, but the PREVIOUS
+    section is not visible at the top.
+  - Keep the current story speed per scroll distance despite the shorter page: if the halved spacing
+    leaves too little scroll for a scene, pin that section while its scene plays rather than speeding
+    the story up. Propose the approach in plan mode.
   - The head's travel between bodies, and every flight, takes at least about 1 viewport height of
     scroll. Nothing crosses the screen in one or two wheel steps.
   - Keep the smoothed scrub moderate (start around 1.2 to 1.5) so motion glides without lagging.
@@ -154,7 +157,8 @@ Motion:
   Bezier), large sweeping arcs across the whole site width, NO sharp angles or tight zigzags.
   It stays inside the viewport margins and freely crosses under the content.
 - Style: reuse the legacy request path look (docs/STORY_DEV.md): dashed ahead of Pak, solid and
-  glowing on the part already travelled. The line takes the color of the scene it is in.
+  glowing on the part already travelled. The line is a bright neon tube (a near-white core with a
+  faint cyan and hot-pink halo) along its whole length.
 - The head travels with MotionPathPlugin (path: "#guide-line", align, autoRotate with a small max tilt,
   start/end values per segment). While travelling it uses the legacy "traveling" mood, with squash and
   stretch when scroll speed is high.
@@ -170,7 +174,7 @@ Each travelling object has its own kind of motion. None of them follow Pak's gui
   (out of its back, down the desk, along the floor/wall) up to the satellite. The wires are routed
   cleanly and neatly, like real cable runs: straight segments with rounded corners, held by small
   clips, running in parallel where they share a path. They are part of the scenery at all times.
-- The shock travels THROUGH the wire like real electricity: a bright, hot-white core with a theme-blue
+- The shock travels THROUGH the wire like real electricity: a bright, hot-white core with an electric-cyan
   glow racing along the wire, with a flickering, crackling head, tiny arcs that jump off the wire at
   the corners and clips, and a glow wake that lights the wire behind it and then fades back to dark.
   The motion is fast with irregular surges (brief stutters and bursts), not a smooth glide.
@@ -204,8 +208,11 @@ Props must be as detailed as the characters (same cel-shaded flat-illustration s
 ### Monitors (every desk)
 - Real monitors: thin bezels, a visible stand (neck and base), a cable running from the back,
   a power LED, a subtle screen glare, and screen content that glows onto the desk and the character.
-- Developer desk (Sections 2 to 4): ONE MAIN monitor (larger, centered in front of the developer)
-  and ONE SECONDARY monitor (slightly smaller, angled a little, to the side).
+- Developer desk (Sections 2 to 4), left to right in this order: the PC tower, a small gap, the
+  MAIN monitor (larger, right next to the PC, in front of the developer), a clear gap, then the
+  SECONDARY monitor (slightly smaller, angled a little, on the far side).
+- The monitors and the PC must NEVER overlap or touch: keep visible space between the PC and the
+  main monitor, and between the two monitors (stands and bezels included). Mirror the order in RTL.
 - Screen content per scene: Section 2 main = code editor with syntax-colored lines, secondary =
   docs or a terminal; Section 3 = video call and mockup (see Section 3); Section 4 = see "The finished
   product".
@@ -243,30 +250,50 @@ Props must be as detailed as the characters (same cel-shaded flat-illustration s
   product (identical design), so the viewer recognizes it as the thing that was shipped.
 - Build the finished product as one shared component used by both scenes so they always match.
 
-## Scene color themes (mandatory)
-Each section has its own color theme, in this order:
+## Color system: monochrome base, neon city (mandatory)
+The per-section color themes (blue, green, orange, purple, red, yellow) are REMOVED.
 
-| Section | Theme  | Accent (suggested) |
-| ------- | ------ | ------------------ |
-| 0       | Blue   | #3D8BFF            |
-| 1       | Green  | #3DDC84            |
-| 2       | Orange | #FF8A3D            |
-| 3       | Purple | #A66BFF            |
-| 4       | Red    | #FF4D5E            |
-| 5       | Yellow | #FFD447            |
+Base: alternating monochrome sections
+- Every section (site content section and its story scene) alternates between two base tones.
+- Dark theme (default): BLACK > GREY > BLACK > GREY ... (suggested: black #0A0A0C, grey #1A1A1E).
+- Light theme: SUGAR WHITE > DARKER GREY > SUGAR WHITE > DARKER GREY ... (suggested: sugar white
+  #FAF8F5, darker grey #DCDCE0).
+- Adjacent sections blend with a short, soft gradient at the boundary (no harsh line).
+- The light theme comes back: a theme toggle in the header, dark by default, the choice remembered
+  in localStorage. Both themes must look intentional, not just inverted.
 
-- The theme tints the scene's background gradient (a deep, dark version of the hue over the navy
-  base), its key light and glows, its accents, and the guiding line segment in that scene.
-- Themes CROSS-FADE smoothly between sections as the user scrolls (no hard cuts).
-- The site content panels keep their own styling and must stay readable on every theme.
-- Story objects keep their own colors where they matter (the amber bulb, the green server LEDs,
-  the red SHIP word). In Section 4, make the scene's red a deep crimson so the SHIP word is always
-  the brightest, most saturated red on screen.
+Neon city
+- The whole site looks like a NEON CITY at night: bright neon glow on deep dark edges.
+- Neon palette (used across content and story): electric cyan #00F0FF, hot pink #FF2E88,
+  violet #B026FF, with acid lime #B8FF2E and amber #FFB020 as rare accents.
+- WHITE-HOT NEON: the light itself is mostly WHITE, not the color. Every neon tube, glow and
+  highlight has a near-white core (white with only a slight tint of its color, about 15 to 25%),
+  and the color shows mainly as a soft, faint halo around it, the way real neon looks on camera.
+  The palette colors above are the halo tints, never solid saturated fills.
+- Highlight EVERYTHING with neon: headings, links, buttons, card borders, icons, dividers, the
+  header, the guiding line, character rim lights, screens, and props (monitor edges, PC RGB,
+  keyboard, server LEDs, the satellite). Use layered glows (a sharp bright core plus a wide soft
+  bloom) so the lights feel real.
+- Deep dark edges: strong vignettes, deep shadows around lit areas, and dark falloff between
+  light sources, so the neon pops. Avoid flat even lighting.
+- Story backgrounds get neon city details: neon tubes and signs on walls, glowing strips along
+  edges, light spill and reflections on desks and floors.
+- Some background neon lights FLICKER like real failing neon tubes: irregular and rare (an
+  occasional quick double-blink or a brief dim-and-recover every several seconds), each light on
+  its own random schedule. Only a few background lights flicker, never text, content panels or
+  large areas. Keep it under 3 flashes per second (photosensitivity safety). Turn flicker off under
+  prefers-reduced-motion.
+- Light theme: white-hot cores disappear on a white background, so there the neon is defined by
+  its tinted halo and a thin, slightly deeper-tinted outline around each light, with soft colored
+  shadows. It should still read as white light, just visible.
+- Text stays readable everywhere: body text is plain (no glow), with good contrast on both base tones.
+- Story objects keep their meaning colors (the amber bulb, the green server LEDs, the red SHIP word).
+  The SHIP word must always be the brightest red on screen.
 
 ## Art direction (placeholders must still look intentional)
 - Style: flat vector illustration with depth. Rounded shapes, soft gradients, no pure black, no plain grey.
-- Base: deep navy night background (#0B1426 to #16233F) under the scene themes, soft white highlights,
-  subtle film grain overlay.
+- Base: the alternating monochrome tones from the color system, with neon lighting and a subtle
+  film grain overlay.
 - Lighting: every scene has a light source with soft glows and contact shadows.
 - Motion: anticipation, overshoot and follow-through (back.out, power3.inOut). Nothing linear.
   This overrides the `ease: 'none'` advice in the scene template: positions on the master timeline
@@ -284,7 +311,7 @@ Each section has its own color theme, in this order:
 
 ## Scene map
 
-### Section 0: "The idea" (intro + progress 0.00 to 0.12), theme: BLUE
+### Section 0: "The idea" (intro + progress 0.00 to 0.12)
 A. On load (time-based, ~3s, skippable by scrolling):
 - Black screen, a bulb flickers off/on then lights up gradually; amber glow blooms outward.
 - Camera zooms out: the bulb is floating above the CLIENT's head.
@@ -302,7 +329,7 @@ B. On scroll:
   satellite (see "Travelling objects"). The satellite powers up when it arrives.
 - Ends with the shock reaching the satellite and the head travelling on the line.
 
-### Section 1: "Received" (0.12 to 0.28), theme: GREEN
+### Section 1: "Received" (0.12 to 0.28)
 - A server room: one server with 4 ports whose LEDs blink green.
 - The signal leaves the satellite's dish and travels along a smooth curved arc to the server, with
   radio-wave rings (see "Travelling objects"); the ports flash on arrival.
@@ -313,7 +340,7 @@ B. On scroll:
   the typing hand pauses and lifts slightly off the keys (a small surprised pause), then resumes typing.
 - Continuing to scroll: the head accelerates off along the line.
 
-### Section 2: "Development" (0.28 to 0.44), theme: ORANGE
+### Section 2: "Development" (0.28 to 0.44)
 - A desk with a main monitor and a slightly smaller secondary monitor, a big white glass-panel PC
   tower on the desk, and an RGB gaming keyboard and mouse (see "Props and equipment detail").
 - A headless body in a black t-shirt and black shorts (black on black) sits at the desk.
@@ -322,7 +349,7 @@ B. On scroll:
   the head, scratching with a slow, small back-and-forth of the fingers (the elbow stays still).
 - Continuing to scroll: the head accelerates off along the line.
 
-### Section 3: "The update" (0.44 to 0.62), theme: PURPLE
+### Section 3: "The update" (0.44 to 0.62)
 - A room identical to Section 2 (reuse its scene: desk, main and secondary monitors, PC, RGB keyboard).
   This is "me".
 - Meeting gear: the developer wears a headset, and a separate microphone stands on the desk in front
@@ -339,7 +366,7 @@ B. On scroll:
   toward the mockup monitor (a small explaining gesture), then returns to rest.
 - Continuing to scroll: only MY head accelerates off along the line.
 
-### Section 4: "Ship it" (0.62 to 0.80), theme: RED
+### Section 4: "Ship it" (0.62 to 0.80)
 - My head arrives along the line and lands on the developer body at the desk, finishing the request.
   The developer is back in black on black (black t-shirt and black shorts).
 - A big button on the desk: the button IS the word "SHIP" in red (no separate button shape).
@@ -374,7 +401,7 @@ B. On scroll:
 - Only at the very end of the section does my head move on along the line. The body keeps the
   relaxed pose (hands stay where the back of the head was) as the head leaves.
 
-### Section 5: "Delivered" (0.80 to 1.00), theme: YELLOW
+### Section 5: "Delivered" (0.80 to 1.00)
 - The client at his computer: same client as Section 0 (headless body with tie, one monitor).
 - Pak's head arrives along the line and lands on the client body; the glasses appear.
 - The zip file glides in (swerve motion) and lands on the client's computer screen with a soft
@@ -410,6 +437,11 @@ B. On scroll:
   - the swerving objects and all bursts replay identically in both scroll directions;
   - one normal mouse-wheel step and one trackpad swipe each play a smooth run of frames, with no
     jumps, no sped-up motion and no noticeable delay;
-  - the theme colors cross-fade in order: blue, green, orange, purple, red, yellow.
+  - sections alternate black/grey (dark) and sugar white/darker grey (light) with soft boundaries;
+  - the next section peeks in at the bottom of the screen but the previous one never shows at the top;
+  - the neon glow looks bright with deep dark edges, only a few background lights flicker, and
+    flicker stops under reduced motion;
+  - the PC, the main monitor and the secondary monitor never overlap, with visible gaps between them.
+- Capture full-page screenshots in BOTH themes.
 - Critique each screenshot against this spec and the art direction. Fix issues,
   then show me the final screenshots.

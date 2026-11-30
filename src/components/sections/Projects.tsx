@@ -22,7 +22,7 @@ export function Projects() {
   return (
     <Section id="projects" headingId="projects-title">
       <SectionHeading id="projects-title">{t.workPageTitle}</SectionHeading>
-      <p className="mt-3 text-lead text-ink-2">{t.workPageSubtitle}</p>
+      <p className="mt-3 text-lead text-fg-2">{t.workPageSubtitle}</p>
       <ul className="mt-10 grid gap-6">
         {projects.map((p) => (
           <ProjectCard
@@ -60,7 +60,7 @@ function ProjectCard({
   return (
     <li
       ref={cardRef}
-      className={`overflow-hidden panel transition-[border-color] duration-300 ${expanded ? 'border-amber/50' : ''}`}
+      className={`overflow-hidden panel transition-[border-color] duration-300 ${expanded ? 'border-warm/50' : ''}`}
     >
       <div className="grid @2xl:grid-cols-[minmax(0,1fr)_17rem] @4xl:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="p-6 sm:p-8">
@@ -70,16 +70,16 @@ function ProjectCard({
             aria-expanded={expanded}
             aria-controls={bodyId}
             onClick={onToggle}
-            className="flex w-full items-center gap-3 rounded-sm py-1 text-start font-mono text-mono hover:text-ink"
+            className="flex w-full items-center gap-3 rounded-sm py-1 text-start font-mono text-mono hover:text-fg"
           >
-            <span className="font-bold text-ok">{wire.projectMethod}</span>
-            <span className="min-w-0 truncate text-ink-3">/projects/{project.slug}</span>
+            <span className="font-bold text-good">{wire.projectMethod}</span>
+            <span className="min-w-0 truncate text-fg-3">/projects/{project.slug}</span>
             <ChevronDownIcon
-              className={`ms-auto shrink-0 text-lg text-ink-3 transition-transform duration-300 ${expanded ? 'rotate-180' : ''}`}
+              className={`ms-auto shrink-0 text-lg text-fg-3 transition-transform duration-300 ${expanded ? 'rotate-180' : ''}`}
             />
           </button>
-          <h3 className="mt-3 font-display text-h3 font-semibold text-ink">{project.title}</h3>
-          <p className="mt-3 text-body text-ink-2">{project.summary}</p>
+          <h3 className="mt-3 font-display text-h3 font-semibold text-fg">{project.title}</h3>
+          <p className="mt-3 text-body text-fg-2">{project.summary}</p>
           <ul className="mt-5 flex flex-wrap gap-2">
             {project.tags.map((tag) => (
               <Chip key={tag} tone="amber">
@@ -92,7 +92,7 @@ function ProjectCard({
           type="button"
           onClick={() => openLightbox(gallery, Math.max(0, project.gallery.indexOf(project.cover)))}
           aria-label={wire.a11y.viewFullSize(project.title)}
-          className="group relative hidden overflow-hidden border-s border-line bg-navy-950 @2xl:block"
+          className="group relative hidden overflow-hidden border-s border-edge bg-base-0 @2xl:block"
         >
           <img
             src={cover.thumb}
@@ -107,17 +107,17 @@ function ProjectCard({
       <div
         id={bodyId}
         hidden={!expanded}
-        className="border-t border-line bg-navy-950/40 px-6 pt-6 pb-2 sm:px-8"
+        className="border-t border-edge bg-base-0/40 px-6 pt-6 pb-2 sm:px-8"
       >
-        <h4 className="label-mono text-amber">{t.projectOverview}</h4>
-        <p className="mt-3 max-w-[72ch] text-body text-ink-2">{project.overview}</p>
+        <h4 className="label-mono text-warm">{t.projectOverview}</h4>
+        <p className="mt-3 max-w-[72ch] text-body text-fg-2">{project.overview}</p>
         <pre
           dir="ltr"
-          className="mt-6 overflow-x-auto rounded-md border border-line bg-navy-950/80 p-4 font-mono text-mono text-cyan-soft"
+          className="mt-6 overflow-x-auto rounded-md border border-edge bg-base-0/80 p-4 font-mono text-mono text-neon-soft"
         >
           {projectJson(project)}
         </pre>
-        <h4 className="mt-8 label-mono text-amber">{t.projectGallery}</h4>
+        <h4 className="mt-8 label-mono text-warm">{t.projectGallery}</h4>
         <ul className="mt-3 flex snap-x gap-3 overflow-x-auto pb-3">
           {gallery.map((img, i) => (
             <li key={img.src} className="shrink-0 snap-start">
@@ -125,7 +125,7 @@ function ProjectCard({
                 type="button"
                 onClick={() => openLightbox(gallery, i)}
                 aria-label={wire.a11y.viewFullSize(img.alt)}
-                className="block overflow-hidden rounded-sm border border-line hover:border-cyan"
+                className="block overflow-hidden rounded-sm border border-edge hover:border-neon"
               >
                 <img
                   src={img.thumb}
@@ -144,7 +144,7 @@ function ProjectCard({
             onToggle();
             if (cardRef.current) scrollToElement(cardRef.current);
           }}
-          className="mt-4 mb-4 label-mono text-ink-2 hover:text-cyan"
+          className="mt-4 mb-4 label-mono text-fg-2 hover:text-neon"
         >
           <span aria-hidden="true" className="inline-block rtl:rotate-180">
             ←
@@ -153,15 +153,15 @@ function ProjectCard({
         </button>
       </div>
 
-      <div className="flex flex-wrap items-center gap-4 border-t border-line px-6 py-4 sm:px-8">
+      <div className="flex flex-wrap items-center gap-4 border-t border-edge px-6 py-4 sm:px-8">
         <NetLink
           href={project.githubUrl}
-          className="inline-flex items-center gap-1.5 label-mono text-cyan hover:text-cyan-soft"
+          className="inline-flex items-center gap-1.5 label-mono text-neon hover:text-neon-soft"
         >
           {t.viewOnGithub}
           <ExternalIcon />
         </NetLink>
-        <span dir="ltr" className="ms-auto label-mono text-ok">
+        <span dir="ltr" className="ms-auto label-mono text-good">
           {wire.responseTime(responseTimeMs(project.slug))}
         </span>
       </div>

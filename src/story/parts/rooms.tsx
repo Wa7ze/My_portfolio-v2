@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react';
 import { gsap } from '../../lib/gsap';
-import type { Theme } from '../config';
 import { type DeskSlab, headOf, registerArm, type TargetDef } from '../lib/armSolver';
 import type { IdleChannel } from '../lib/idle';
 import { DESK_Y, FLOOR_Y, type Pt } from '../world';
@@ -19,6 +18,7 @@ import {
 } from './props';
 import { GamingKeyboard, GamingMouse, keyboardIdle, Monitor, PcTower, pcIdle, screenSize } from './devices';
 import { headAt, idleOf, makePose, Rig, RigNear, type Pose, type Skin } from './rig';
+import { NeonSign, NeonStrip, type Neon, type SignShape } from './neon';
 
 /*
  * Rooms reused by several scenes (Section 5 = Section 0's client room; Sections 3–4 = Section 2's
@@ -96,13 +96,21 @@ export const clientTargets = (): Record<'N' | 'F', Record<string, TargetDef>> =>
   };
 };
 
-export function ClientRoomBg({ theme }: { theme: Theme }) {
+/** A room's neon sign (STORY.md "Neon city": one per floor; it is the floor's flickering tube). */
+export interface RoomSign {
+  id: string;
+  shape: SignShape;
+  neon: Neon;
+}
+
+export function ClientRoomBg({ neon, sign }: { neon: Neon; sign: RoomSign }) {
   return (
     <g>
       <Glow cx={CLIENT_BULB.x} cy={CLIENT_BULB.y} rx={900} ry={560} color="amber" opacity={0.26} />
-      <Glow cx={1150} cy={560} rx={520} ry={320} color={theme} opacity={0.4} />
+      <Glow cx={1150} cy={560} rx={520} ry={320} color={neon} opacity={0.3} />
       <NightWindow x={240} y={230} w={260} h={250} />
-      <Poster x={960} y={230} w={130} h={96} accent="amber" />
+      <Poster x={960} y={250} w={110} h={82} accent="amber" />
+      <NeonSign {...sign} x={1225} y={300} scale={0.82} />
     </g>
   );
 }
@@ -113,16 +121,19 @@ export function ClientRoomMid({
   pose,
   behindDesk,
   children,
+  ceiling,
 }: {
   prefix: string;
   screen: ReactNode;
   pose: Pose;
+  /** Neon strip along the ceiling edge. */
+  ceiling?: Neon;
   /** Drawn before the desk (S0: the cable runs, which pass behind the desk top). */
   behindDesk?: ReactNode;
   children?: ReactNode;
 }) {
   return (
-    <Storey>
+    <Storey ceiling={ceiling}>
       <ChairSide x={CLIENT_HIP.x} seatY={CLIENT_HIP.y} />
       <g data-focal>
         <Rig id={`${prefix}-client`} skin="client" hip={CLIENT_HIP} pose={pose} seated />
@@ -210,18 +221,20 @@ export function typing(
 
 export const DEV_HIP = { x: 720, y: SEAT_Y } as const;
 /** The dev's desk slab (local x range; top at DESK_Y). */
-export const DEV_DESK = { x1: 800, x2: 1335, y: DESK_Y } as const;
+export const DEV_DESK = { x1: 790, x2: 1345, y: DESK_Y } as const;
 export const DEV_LEAN = 8;
 /** MAIN monitor (larger, centred in front of the developer) + SECONDARY (smaller, angled, to the side). */
 export const DEV_MONITORS = {
-  main: { cx: 985, top: 452, w: 230, h: 150 },
-  side: { cx: 1166, top: 468, w: 184, h: 124 },
+  // STORY.md: PC, a small gap, the MAIN monitor right next to it, a clear gap, the SECONDARY one.
+  // PC 800–888 | 16 | main 904–1134 | 28 | side 1162–1338. Nothing touches (check: devicesClear).
+  main: { cx: 1019, top: 452, w: 230, h: 150 },
+  side: { cx: 1250, top: 472, w: 176, h: 120 },
 } as const;
 export const DEV_MAIN_SCREEN = screenSize(DEV_MONITORS.main.w, DEV_MONITORS.main.h);
 export const DEV_SIDE_SCREEN = screenSize(DEV_MONITORS.side.w, DEV_MONITORS.side.h);
 export const KEYBOARD_X = 905;
-/** The big white tower on the desk (right end). */
-export const DEV_PC = { x: 1240, w: 92, h: 200 } as const;
+/** The big white tower at the back-left corner of the desk (the keyboard and arms pass in front of it). */
+export const DEV_PC = { x: 800, w: 88, h: 200 } as const;
 export const DEV_DOCK = headAt(DEV_HIP, { root: 0, lean: DEV_LEAN });
 
 export const DEV_FEET = {
@@ -288,12 +301,14 @@ export function registerArms(
   registerArm(rigId, 'F', hip, targets.F, start.F, desk);
 }
 
-export function DevRoomBg({ theme }: { theme: Theme }) {
+export function DevRoomBg({ neon, sign, strip }: { neon: Neon; sign: RoomSign; strip?: Neon }) {
   return (
     <g>
-      <Glow cx={980} cy={520} rx={760} ry={420} color={theme} opacity={0.3} />
+      <Glow cx={1040} cy={520} rx={760} ry={420} color={neon} opacity={0.22} />
       <Shelf x={250} y={360} w={260} />
+      {strip && <NeonStrip x1={256} x2={504} y={372} neon={strip} width={2.4} />}
       <Poster x={300} y={470} w={150} h={110} accent="cyan" />
+      <NeonSign {...sign} x={600} y={215} scale={0.72} />
     </g>
   );
 }
@@ -303,7 +318,10 @@ export function DevRoomMid({
   main,
   side,
   pose,
-  theme,
+  neon,
+  deskStrip,
+  floorStrip,
+  ceiling,
   monitorTop = DEV_MONITORS.main.top,
   mainLight = 'cyan',
   sideLight = 'cyan',
@@ -320,7 +338,12 @@ export function DevRoomMid({
   main: ReactNode;
   side: ReactNode;
   pose: Pose;
-  theme: Theme;
+  /** The room's neon (pendant light tint). */
+  neon: Neon;
+  /** Optional neon strips: under the desk top, along the floor. */
+  deskStrip?: Neon;
+  floorStrip?: Neon;
+  ceiling?: Neon;
   /** Top of the main monitor (the secondary keeps its offset). */
   monitorTop?: number;
   mainLight?: GlowColor;
@@ -336,13 +359,23 @@ export function DevRoomMid({
 }) {
   const dy = monitorTop - DEV_MONITORS.main.top;
   return (
-    <Storey>
-      <PendantLamp x={1235} y={250} light={theme} />
+    <Storey ceiling={ceiling}>
+      <PendantLamp x={1250} y={250} light={neon} />
+      {floorStrip && <NeonStrip x1={-300} x2={2200} y={FLOOR_Y - 3} neon={floorStrip} width={2.4} />}
       <g id={`${prefix}-chair`}>
         <ChairSide x={DEV_HIP.x} seatY={DEV_HIP.y} />
       </g>
       <g id={deskId}>
         <Desk x1={DEV_DESK.x1} x2={DEV_DESK.x2} />
+        {deskStrip && (
+          <NeonStrip
+            x1={DEV_DESK.x1 + 14}
+            x2={DEV_DESK.x2 - 14}
+            y={DEV_DESK.y + 22}
+            neon={deskStrip}
+            width={2}
+          />
+        )}
         <g data-focal>
           <Monitor
             id={`${prefix}-mon-r`}
@@ -391,13 +424,13 @@ export function DevRoomFg() {
   return <Plant x={360} scale={0.95} />;
 }
 
-type Tok = 'cyan' | 'amber' | 'ink' | 'ok' | 'theme-purple' | 'err';
+type Tok = 'cyan' | 'amber' | 'ink' | 'ok' | 'violet' | 'err';
 /** Syntax-coloured code: per line an indent and a list of [width, colour] tokens. */
 const CODE: [number, [number, Tok][]][] = [
   [
     0,
     [
-      [22, 'theme-purple'],
+      [22, 'violet'],
       [30, 'cyan'],
       [10, 'ink'],
       [26, 'amber'],
@@ -406,7 +439,7 @@ const CODE: [number, [number, Tok][]][] = [
   [
     0,
     [
-      [22, 'theme-purple'],
+      [22, 'violet'],
       [40, 'cyan'],
       [14, 'ink'],
     ],
@@ -415,7 +448,7 @@ const CODE: [number, [number, Tok][]][] = [
   [
     0,
     [
-      [30, 'theme-purple'],
+      [30, 'violet'],
       [36, 'cyan'],
       [24, 'ink'],
     ],
@@ -423,7 +456,7 @@ const CODE: [number, [number, Tok][]][] = [
   [
     10,
     [
-      [22, 'theme-purple'],
+      [22, 'violet'],
       [22, 'ink'],
       [8, 'ink'],
       [40, 'amber'],
@@ -440,7 +473,7 @@ const CODE: [number, [number, Tok][]][] = [
   [
     20,
     [
-      [24, 'theme-purple'],
+      [24, 'violet'],
       [44, 'cyan'],
       [16, 'ink'],
     ],
@@ -456,7 +489,7 @@ const CODE: [number, [number, Tok][]][] = [
   [
     10,
     [
-      [22, 'theme-purple'],
+      [22, 'violet'],
       [34, 'ink'],
       [12, 'err'],
     ],
@@ -477,9 +510,9 @@ export function EditorScreen({
   const step = (h - 28) / CODE.length;
   return (
     <g>
-      <rect width={w} height={h} className="fill-navy-950" fillOpacity={0.55} />
+      <rect width={w} height={h} className="fill-night-950" fillOpacity={0.55} />
       {/* Tab bar + window dots. */}
-      <rect width={w} height={14} className="fill-navy-950" fillOpacity={0.8} />
+      <rect width={w} height={14} className="fill-night-950" fillOpacity={0.8} />
       {[0, 1, 2].map((i) => (
         <circle
           key={i}
@@ -489,11 +522,11 @@ export function EditorScreen({
           className={i === 0 ? 'fill-err' : i === 1 ? 'fill-amber' : 'fill-ok'}
         />
       ))}
-      <rect x={36} y={2} width={46} height={12} rx={2} className="fill-navy-700" />
+      <rect x={36} y={2} width={46} height={12} rx={2} className="fill-night-700" />
       <rect x={41} y={6.5} width={30} height={2.5} rx={1.2} className="fill-ink" fillOpacity={0.75} />
       <rect x={86} y={6.5} width={26} height={2.5} rx={1.2} className="fill-ink" fillOpacity={0.3} />
       {/* Gutter with line numbers. */}
-      <rect y={14} width={16} height={h - 14} className="fill-navy-950" fillOpacity={0.4} />
+      <rect y={14} width={16} height={h - 14} className="fill-night-950" fillOpacity={0.4} />
       {CODE.map(([indent, toks], i) => {
         let x = 22 + indent;
         const y = 20 + i * step;
@@ -529,7 +562,7 @@ export function EditorScreen({
       })}
       <rect id={caretId} x={22 + 20 + 33} y={20 + 7 * step - 1} width={1.6} height={5} className="fill-ink" />
       {/* Status bar. */}
-      <rect y={h - 6} width={w} height={6} className="fill-theme-purple" fillOpacity={0.55} />
+      <rect y={h - 6} width={w} height={6} className="fill-violet" fillOpacity={0.55} />
     </g>
   );
 }
@@ -555,8 +588,8 @@ export function TerminalScreen({
   ];
   return (
     <g>
-      <rect width={w} height={h} className="fill-navy-950" fillOpacity={0.75} />
-      <rect width={w} height={11} className="fill-navy-700" fillOpacity={0.8} />
+      <rect width={w} height={h} className="fill-night-950" fillOpacity={0.75} />
+      <rect width={w} height={11} className="fill-night-700" fillOpacity={0.8} />
       <rect x={w / 2 - 18} y={4} width={36} height={2.5} rx={1.2} className="fill-ink" fillOpacity={0.4} />
       {rows.map(([pc, pw, c, cw], i) => (
         <g key={i}>

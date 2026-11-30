@@ -39,7 +39,8 @@ import { DESK_Y, FLOOR_Y, H, STAGE_IDS } from '../world';
 import type { StoryScene } from './types';
 
 /**
- * Section 4, "Ship it" (0.62–0.80), theme RED (deep crimson scene; the SHIP word is the brightest red).
+ * Section 4, "Ship it" (0.62–0.80), tone 0, amber neon, a lightning sign, a cyan floor strip (no red
+ * neon anywhere: the SHIP word stays the brightest red on screen).
  * The emotional peak: "YES, I finally finished". The button IS the word SHIP, with 3D depth and a
  * heartbeat glow. Beats (all on the scrubbed timeline; only the idles are time-based):
  *   1 Tension 0.642–0.664  lean in a little, the hand lifts a short way above the word (elbow bent,
@@ -202,7 +203,7 @@ function ShippedBadge() {
         width={70}
         height={22}
         rx={11}
-        className="fill-navy-950"
+        className="fill-night-950"
         fillOpacity={0.85}
       />
       <rect
@@ -218,7 +219,7 @@ function ShippedBadge() {
       <circle cx={cx - 21} cy={cy} r={8} className="fill-ok" />
       <path
         d={`M${cx - 25} ${cy} L${cx - 22} ${cy + 3} L${cx - 17} ${cy - 3}`}
-        className="stroke-navy-950"
+        className="stroke-night-950"
         strokeWidth={2.2}
         fill="none"
         strokeLinecap="round"
@@ -245,7 +246,7 @@ function BuildScreen() {
   const { w, h } = DEV_SIDE_SCREEN;
   return (
     <g>
-      <rect width={w} height={h} className="fill-navy-950" fillOpacity={0.7} />
+      <rect width={w} height={h} className="fill-night-950" fillOpacity={0.7} />
       <rect x={10} y={12} width={70} height={5} rx={2.5} className="fill-ink" fillOpacity={0.6} />
       {[0, 1, 2, 3].map((i) => (
         <g key={i}>
@@ -261,7 +262,7 @@ function BuildScreen() {
           />
         </g>
       ))}
-      <rect x={10} y={h - 18} width={w - 20} height={8} rx={4} className="fill-navy-700" />
+      <rect x={10} y={h - 18} width={w - 20} height={8} rx={4} className="fill-night-700" />
       <rect x={10} y={h - 18} width={(w - 20) * 0.92} height={8} rx={4} className="fill-ok" />
     </g>
   );
@@ -421,10 +422,17 @@ function Spotlight() {
           cy={IMPACT.y}
           r={760}
         >
-          <stop offset="0" style={{ stopColor: 'var(--color-navy-950)', stopOpacity: 0 }} />
-          <stop offset="0.18" style={{ stopColor: 'var(--color-navy-950)', stopOpacity: 0 }} />
-          <stop offset="0.6" style={{ stopColor: 'var(--color-navy-950)', stopOpacity: 0.75 }} />
-          <stop offset="1" style={{ stopColor: 'var(--color-navy-950)', stopOpacity: 0.9 }} />
+          <stop offset="0" style={{ stopColor: 'var(--color-env-vignette)', stopOpacity: 0 }} />
+          <stop offset="0.18" style={{ stopColor: 'var(--color-env-vignette)', stopOpacity: 0 }} />
+          {/* Dims the room round the button (deep in dark, a soft shade on the light theme). */}
+          <stop
+            offset="0.6"
+            style={{ stopColor: 'var(--color-env-vignette)', stopOpacity: 'var(--spot-mid)' }}
+          />
+          <stop
+            offset="1"
+            style={{ stopColor: 'var(--color-env-vignette)', stopOpacity: 'var(--spot-edge)' }}
+          />
         </radialGradient>
       </defs>
       <rect x={-1500} y={0} width={4800} height={FLOOR_Y + 40} fill={`url(#${ID}-spot-grad)`} />
@@ -435,19 +443,21 @@ function Spotlight() {
 export const s4Ship: StoryScene = {
   id: ID,
   range: [0.62, 0.8],
-  theme: 'red',
+  tone: 0,
+  neon: 'amber',
   role: 'dev',
   dock: DOCK,
   stops: STOPS,
   depart: 'relief',
   head: { arrive: 0.632, depart: 0.772 },
   layers: {
-    Bg: () => <DevRoomBg theme="red" />,
+    Bg: () => <DevRoomBg neon="amber" sign={{ id: `${ID}-sign`, shape: 'bolt', neon: 'amber' }} />,
     Mid: () => (
       <g id={`${ID}-punch`}>
         <DevRoomMid
           prefix={ID}
-          theme="red"
+          neon="amber"
+          floorStrip="cyan"
           pose={BODIES.dock}
           main={<Flipper side="l">{<EditorScreen />}</Flipper>}
           side={<Flipper side="r">{<BuildScreen />}</Flipper>}

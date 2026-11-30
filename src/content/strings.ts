@@ -16,6 +16,9 @@ export interface UiStrings {
   };
   language: string;
   openMenu: string;
+  /** Theme toggle (pass 7, new UI strings, not ported content). */
+  themeToLight: string;
+  themeToDark: string;
   closeMenu: string;
   footerRights: string;
   footerBuiltWith: string;
@@ -73,6 +76,8 @@ export const ui: Localized<UiStrings> = {
     },
     language: 'Language',
     openMenu: 'Open menu',
+    themeToLight: 'Switch to light theme',
+    themeToDark: 'Switch to dark theme',
     closeMenu: 'Close menu',
     footerRights: 'Mazen Matran. All rights reserved.',
     // Updated per user decision: the site is no longer built with Flutter.
@@ -129,6 +134,8 @@ export const ui: Localized<UiStrings> = {
     },
     language: 'اللغة',
     openMenu: 'فتح القائمة',
+    themeToLight: 'التبديل إلى المظهر الفاتح',
+    themeToDark: 'التبديل إلى المظهر الداكن',
     closeMenu: 'إغلاق القائمة',
     footerRights: 'مازن مطران. جميع الحقوق محفوظة.',
     footerBuiltWith: 'صُنع باستخدام React وTypeScript وGSAP',

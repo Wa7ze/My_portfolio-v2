@@ -11,14 +11,21 @@
       // Drop the hash so the browser never jumps to it; the app scrolls there after the intro.
       if (location.hash) history.replaceState(history.state, '', location.pathname + location.search);
       window.scrollTo(0, 0);
+      // Theme before first paint (no flash): dark by default, light if the visitor chose it.
+      try {
+        if (localStorage.getItem('theme') === 'light') {
+          document.documentElement.dataset.theme = 'light';
+          document.documentElement.style.colorScheme = 'light';
+        }
+      } catch (e) {}
     </script>
     <meta
       name="description"
       content="Mazen Matran | Software Engineer building with Flutter, Python, and AI."
     />
     <link rel="canonical" href="https://mazenportfolio.netlify.app/" />
-    <meta name="theme-color" content="#0B1426" />
-    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#0A0A0C" />
+    <meta name="color-scheme" content="dark light" />
 
     <meta property="og:title" content="Mazen Matran | Software Engineer" />
     <meta property="og:description" content="Building innovative solutions with Flutter, Python, and AI." />
@@ -67,7 +74,10 @@
     <style>
       /* Boot loader (ported from the legacy web/index.html). Inline so it paints before the bundle. */
       html {
-        background: #0b1426;
+        background: #0a0a0c;
+      }
+      html[data-theme='light'] {
+        background: #faf8f5;
       }
       #boot {
         position: fixed;
@@ -76,7 +86,7 @@
         display: flex;
         align-items: flex-start;
         justify-content: center;
-        background: linear-gradient(180deg, #0b1426, #16233f);
+        background: #0a0a0c;
         font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
       }
       #boot .frame {
@@ -84,17 +94,19 @@
         max-width: 92vw;
         margin-top: 28vh;
         border-radius: 14px;
-        border: 1px solid rgb(61 224 255 / 0.22);
-        background: rgb(15 26 49 / 0.9);
+        border: 1px solid rgb(204 252 255 / 0.3);
+        background: rgb(26 26 30 / 0.92);
         overflow: hidden;
-        box-shadow: 0 24px 60px -24px rgb(5 10 22 / 0.8);
+        box-shadow:
+          0 0 18px rgb(0 240 255 / 0.25),
+          0 24px 60px -24px rgb(0 0 0 / 0.85);
       }
       #boot .titlebar {
         display: flex;
         align-items: center;
         gap: 6px;
         padding: 10px 12px;
-        border-bottom: 1px solid rgb(61 224 255 / 0.14);
+        border-bottom: 1px solid rgb(204 252 255 / 0.14);
       }
       #boot .dot {
         width: 10px;
@@ -114,9 +126,9 @@
         margin: 12px;
         padding: 8px 12px;
         border-radius: 8px;
-        background: #0b1426;
-        border: 1px solid rgb(61 224 255 / 0.14);
-        color: #eaf0fa;
+        background: #0a0a0c;
+        border: 1px solid rgb(204 252 255 / 0.14);
+        color: #f4f3f8;
         font-size: 14px;
         white-space: nowrap;
         overflow: hidden;
@@ -125,13 +137,32 @@
         display: inline-block;
         width: 7px;
         margin-left: 1px;
-        background: #3de0ff;
+        background: #ccfcff;
+        box-shadow: 0 0 8px #00f0ff;
         animation: boot-blink 1s step-end infinite;
       }
       #boot .status {
         margin: 0 12px 14px;
-        color: #8f9fc0;
+        color: #9a96ac;
         font-size: 12px;
+      }
+      html[data-theme='light'] #boot {
+        background: #faf8f5;
+      }
+      html[data-theme='light'] #boot .frame {
+        background: rgb(220 220 224 / 0.94);
+        border-color: rgb(0 101 122 / 0.45);
+      }
+      html[data-theme='light'] #boot .addressbar {
+        background: #faf8f5;
+        color: #17161c;
+        border-color: rgb(0 101 122 / 0.3);
+      }
+      html[data-theme='light'] #boot .caret {
+        background: #00657a;
+      }
+      html[data-theme='light'] #boot .status {
+        color: #56526a;
       }
       @keyframes boot-blink {
         50% {
@@ -240,7 +271,7 @@
       </main>
     </div>
     <noscript>
-      <p style="color: #eaf0fa; text-align: center">
+      <p style="color: #f4f3f8; text-align: center">
         Mazen Matran | Software Engineer. This site requires JavaScript to run.
       </p>
     </noscript>

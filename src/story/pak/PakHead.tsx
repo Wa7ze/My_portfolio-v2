@@ -84,7 +84,7 @@ export function PakHead({ id, scale = 1, glasses = false, happy = false, facing 
                 width={w}
                 height={h}
                 rx={w * 0.2}
-                className="fill-navy-950 stroke-cyan"
+                className="fill-night-950 stroke-cyan"
                 strokeWidth={2.5}
               />
               <rect
@@ -120,7 +120,7 @@ export function PakHead({ id, scale = 1, glasses = false, happy = false, facing 
                         cx={eyeDx * side + pupilShift}
                         cy={eyeY + eyeR * 0.1}
                         r={eyeR * 0.45}
-                        className="fill-navy-950"
+                        className="fill-night-950"
                       />
                     ))}
                   </g>
@@ -231,7 +231,7 @@ export function PakHead({ id, scale = 1, glasses = false, happy = false, facing 
                 />
                 <path
                   d={`M${-w * 0.22} ${-h / 2 - 20} Q0 ${-h / 2 - 27} ${w * 0.22} ${-h / 2 - 20}`}
-                  className="stroke-theme-purple"
+                  className="stroke-violet"
                   strokeOpacity={0.8}
                   strokeWidth={3}
                   fill="none"
@@ -250,7 +250,7 @@ export function PakHead({ id, scale = 1, glasses = false, happy = false, facing 
                       className="fill-story-charcoal"
                     />
                     <rect x={-7} y={-12} width={14} height={26} rx={7} className="fill-story-charcoal-hi" />
-                    <circle cy={1} r={3.2} className="fill-theme-purple" fillOpacity={0.9} />
+                    <circle cy={1} r={3.2} className="fill-violet" fillOpacity={0.9} />
                   </g>
                 ))}
               </g>

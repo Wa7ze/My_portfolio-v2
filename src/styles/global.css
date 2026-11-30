@@ -29,10 +29,15 @@
 
 /* ---------- Glass panel: readable content over the animated story ---------- */
 @utility panel {
-  background-color: var(--color-panel);
-  border: 1px solid var(--color-line);
+  background-color: var(--panel-bg);
+  border: 1px solid var(--color-edge);
   border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-panel);
+  /* Neon card border: hairline core + soft halo, brighter on hover. */
+  box-shadow: var(--shadow-panel), var(--glow-card);
+  transition: box-shadow 200ms var(--ease-out-cubic);
+  &:hover {
+    box-shadow: var(--shadow-panel), var(--glow-card-hover);
+  }
   backdrop-filter: blur(var(--blur-panel)) saturate(1.2);
   -webkit-backdrop-filter: blur(var(--blur-panel)) saturate(1.2);
 }
@@ -51,10 +56,52 @@
   }
 }
 
-/* Breathing room between content blocks (STORY.md "PACING"; height set by StorySpacer.tsx). */
+/* Gaps and holds between content sections (STORY.md "PACING"; sized by useStorySpacing.ts). */
 .story-gap {
-  height: var(--story-gap, 35vh);
+  height: var(--story-gap, 24vh);
   pointer-events: none;
+}
+.story-hold-stack {
+  position: sticky;
+}
+html.holds-static .story-hold-stack {
+  position: static;
+}
+.story-hold-room {
+  pointer-events: none;
+}
+
+/* Section tones: each section's panels take its base tone's glass (STORY.md "Color system"). */
+[data-tone='0'] {
+  --panel-bg: var(--color-surface-0);
+}
+[data-tone='1'] {
+  --panel-bg: var(--color-surface-1);
+}
+
+/* ---------- Neon city on the site (STORY.md): headings, links, buttons, card borders, dividers and the
+   header glow; body text stays plain. Values switch with the theme (theme.css). ---------- */
+.brand-neon {
+  text-shadow: var(--glow-text);
+}
+.nav-neon {
+  box-shadow:
+    0 1px 0 0 rgb(0 240 255 / 0.28),
+    0 6px 22px -10px rgb(0 240 255 / 0.45);
+}
+main h2,
+main h3,
+#footer h2 {
+  text-shadow: var(--glow-text-soft);
+}
+main a:not(.panel):not([class*='bg-']),
+#footer a:not([class*='bg-']) {
+  text-shadow: var(--glow-text-soft);
+}
+main hr,
+#footer hr {
+  border-color: var(--color-edge-strong);
+  box-shadow: 0 0 10px rgb(0 240 255 / 0.25);
 }
 
 /* Round icon button used by the lightbox and terminal */
@@ -64,16 +111,16 @@
   width: 2.75rem;
   height: 2.75rem;
   border-radius: var(--radius-pill);
-  border: 1px solid var(--color-line-strong);
-  background: var(--color-panel-strong);
-  color: var(--color-ink);
+  border: 1px solid var(--color-edge-strong);
+  background: var(--color-surface-strong);
+  color: var(--color-fg);
   font-size: 1.25rem;
   transition:
     color 150ms,
     border-color 150ms;
   &:hover {
-    color: var(--color-cyan);
-    border-color: var(--color-cyan);
+    color: var(--color-neon);
+    border-color: var(--color-neon);
   }
 }
 
@@ -89,8 +136,8 @@
 
 @layer base {
   html {
-    background: var(--color-navy-950);
-    color: var(--color-ink);
+    background: var(--color-base-0);
+    color: var(--color-fg);
     font-family: var(--font-body);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
@@ -109,17 +156,16 @@
 
   body {
     min-height: 100dvh;
-    background: var(--bg-gradient);
-    background-attachment: fixed;
+    background: var(--color-base-0);
   }
 
   ::selection {
-    background: rgb(255 181 71 / 0.35);
-    color: var(--color-ink);
+    background: var(--selection);
+    color: var(--color-fg);
   }
 
   :focus-visible {
-    outline: 2px solid var(--color-cyan);
+    outline: 2px solid var(--color-neon);
     outline-offset: 3px;
     border-radius: var(--radius-sm);
   }
@@ -153,7 +199,7 @@
   }
 
   dialog::backdrop {
-    background: rgb(5 10 22 / 0.82);
+    background: var(--backdrop);
     backdrop-filter: blur(6px);
   }
 }

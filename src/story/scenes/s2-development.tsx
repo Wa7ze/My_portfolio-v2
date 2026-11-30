@@ -20,7 +20,7 @@ import {
 import type { StoryScene } from './types';
 
 /**
- * Section 2, "Development" (0.28–0.44), theme ORANGE.
+ * Section 2, "Development" (0.28–0.44): tone 0, violet neon, a `</>` sign, a cyan strip under the desk.
  * A desk with a main monitor (code editor) and a smaller, angled secondary one (terminal), a big white
  * glass-panel PC tower, an RGB mechanical keyboard and a gaming mouse. The developer (t-shirt, shorts) waits
  * relaxed; when the head lands, one hand goes to the keyboard (small, occasional finger taps) and the
@@ -34,16 +34,18 @@ const DOCKED: readonly [number, number] = [0.318, 0.396];
 export const s2Development: StoryScene = {
   id: ID,
   range: [0.28, 0.44],
-  theme: 'orange',
+  tone: 0,
+  neon: 'violet',
   role: 'dev',
   dock: DEV_DOCK,
   head: { arrive: 0.3, depart: 0.398 },
   layers: {
-    Bg: () => <DevRoomBg theme="orange" />,
+    Bg: () => <DevRoomBg neon="violet" sign={{ id: `${ID}-sign`, shape: 'code', neon: 'violet' }} />,
     Mid: () => (
       <DevRoomMid
         prefix={ID}
-        theme="orange"
+        neon="violet"
+        deskStrip="cyan"
         pose={DEV_BODY}
         main={<EditorScreen caretId={`${ID}-caret`} />}
         side={<TerminalScreen cursorId={`${ID}-cursor`} />}

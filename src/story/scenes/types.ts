@@ -1,5 +1,6 @@
 import type { FC } from 'react';
-import type { Theme } from '../config';
+import type { Tone } from '../config';
+import type { Neon } from '../parts/neon';
 import type { IdleChannel } from '../lib/idle';
 import type { Pt } from '../world';
 
@@ -40,7 +41,10 @@ export interface SceneBuildContext {
 export interface StoryScene {
   id: string;
   range: ProgressRange;
-  theme: Theme;
+  /** Base tone of the floor (STORY.md "Color system": scenes alternate 0, 1, 0, …). */
+  tone: Tone;
+  /** The floor's neon accent (rim light, room glow, pendant light, sign). */
+  neon: Neon;
   /**
    * Near = the characters' near (right) arms, drawn ABOVE Pak's head at the mid camera (STORY.md:
    * the right arm is always in front of the head and torso; the left arm stays in Mid, behind).

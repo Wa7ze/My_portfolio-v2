@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { sectionTone } from '../../content/sections';
 import { wire } from '../../content/strings';
 import { MOTION, prefersReducedMotion } from '../../lib/motion';
 import { goToSection } from '../../lib/navigation';
@@ -46,17 +47,22 @@ export function Footer() {
   const cardT = clamp01((t - CARD_START_MS) / MOTION.reveal);
 
   return (
-    <footer id="footer" tabIndex={-1} className="relative px-5 pt-20 pb-16 outline-none sm:px-8 md:pt-28">
+    <footer
+      id="footer"
+      data-tone={sectionTone('footer')}
+      tabIndex={-1}
+      className="relative px-5 pt-20 pb-16 outline-none sm:px-8 md:pt-28"
+    >
       <div className="@container story-col">
         <Eyebrow>{wire.eyebrows.footer}</Eyebrow>
         <div className="max-w-xl panel p-6 sm:p-8" dir="ltr" aria-hidden="true">
-          <div className="flex justify-between label-mono text-ink-3">
+          <div className="flex justify-between label-mono text-fg-3">
             <span>{wire.teardown.client}</span>
             <span>{wire.teardown.server}</span>
           </div>
           <div className="relative mt-3">
-            <span className="absolute inset-y-0 start-0 w-px bg-line-strong" />
-            <span className="absolute inset-y-0 end-0 w-px bg-line-strong" />
+            <span className="absolute inset-y-0 start-0 w-px bg-edge-strong" />
+            <span className="absolute inset-y-0 end-0 w-px bg-edge-strong" />
             {wire.teardown.rows.map((row, i) => {
               const toRight = row.endsWith('→');
               const v = rowT(i);
@@ -69,8 +75,8 @@ export function Footer() {
                     className={`flex items-center gap-2 overflow-hidden ${toRight ? 'flex-row' : 'flex-row-reverse'}`}
                     style={{ width: `${easeOut(v) * 100}%`, opacity: v }}
                   >
-                    <span className="h-px flex-1 bg-ok/60" />
-                    <span className="shrink-0 px-1 font-mono text-mono text-ok">{row}</span>
+                    <span className="h-px flex-1 bg-good/60" />
+                    <span className="shrink-0 px-1 font-mono text-mono text-good">{row}</span>
                   </div>
                 </div>
               );
@@ -86,8 +92,8 @@ export function Footer() {
             visibility: cardT > 0 ? 'visible' : 'hidden',
           }}
         >
-          <p className="font-display text-h2 font-semibold text-ink">{wire.teardown.closedTitle}</p>
-          <p className="mt-2 text-body text-ink-2">{wire.teardown.closedBody}</p>
+          <p className="font-display text-h2 font-semibold text-fg">{wire.teardown.closedTitle}</p>
+          <p className="mt-2 text-body text-fg-2">{wire.teardown.closedBody}</p>
           <NetButton
             className="mt-6"
             variant="ghost"
@@ -102,13 +108,13 @@ export function Footer() {
         <p
           aria-hidden="true"
           dir="ltr"
-          className="mt-8 h-6 origin-top font-mono text-mono text-ink-3"
+          className="mt-8 h-6 origin-top font-mono text-mono text-fg-3"
           style={{ opacity: pull, transform: `translateY(${pull * 16}px) scaleY(${1 + pull * 0.6})` }}
         >
           {wire.teardown.eof}
         </p>
 
-        <div className="mt-10 flex flex-col gap-1 border-t border-line pt-6 font-mono text-mono text-ink-3 sm:flex-row sm:justify-between">
+        <div className="mt-10 flex flex-col gap-1 border-t border-edge pt-6 font-mono text-mono text-fg-3 sm:flex-row sm:justify-between">
           <p>
             © {new Date().getFullYear()} {strings.footerRights}
           </p>

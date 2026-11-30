@@ -17,10 +17,10 @@ export function Skills() {
           return (
             <article key={group.name.en} className="panel p-6 sm:p-7" aria-label={name}>
               <p className="flex flex-wrap items-baseline gap-2 font-mono text-mono">
-                <span className="font-bold text-amber">{wire.skillRoutePrefix}</span>
-                <span className="text-ink-3">{skillRoute(name)}</span>
+                <span className="font-bold text-warm">{wire.skillRoutePrefix}</span>
+                <span className="text-fg-3">{skillRoute(name)}</span>
               </p>
-              <h3 className="mt-1.5 font-display text-h3 font-semibold text-ink">{name}</h3>
+              <h3 className="mt-1.5 font-display text-h3 font-semibold text-fg">{name}</h3>
               <ul className="mt-4 flex flex-wrap gap-2">
                 {group.skills[locale].map((skill) => (
                   <Chip key={skill}>{skill}</Chip>

@@ -20,18 +20,18 @@ export function EffectsLayer() {
             {!reduced && (
               <>
                 <span
-                  className="absolute size-[68px] rounded-pill border-2 border-cyan"
+                  className="absolute size-[68px] rounded-pill border-2 border-neon"
                   style={{ animation: 'ping-ring 600ms var(--ease-out-cubic) forwards' }}
                 />
                 <span
-                  className="absolute size-9 rounded-pill border-2 border-cyan/60"
+                  className="absolute size-9 rounded-pill border-2 border-neon/60"
                   style={{ animation: 'ping-ring 600ms var(--ease-out-cubic) forwards' }}
                 />
-                <span className="absolute size-1.5 -translate-1/2 rounded-pill bg-cyan" />
+                <span className="absolute size-1.5 -translate-1/2 rounded-pill bg-neon" />
               </>
             )}
             <span
-              className="absolute label-mono whitespace-nowrap text-cyan"
+              className="absolute label-mono whitespace-nowrap text-neon"
               style={{
                 animation: `${reduced ? 'fade-hold' : 'float-up'} 600ms var(--ease-out-cubic) forwards`,
               }}
@@ -46,7 +46,7 @@ export function EffectsLayer() {
             key={b.id}
             dir="ltr"
             className={`absolute rounded-pill border px-3 py-1 label-mono whitespace-nowrap normal-case ${
-              b.isError ? 'border-err bg-err/15 text-err' : 'border-ok bg-ok/15 text-ok'
+              b.isError ? 'border-bad bg-bad/15 text-bad' : 'border-good bg-good/15 text-good'
             }`}
             style={{
               left: b.x,
@@ -62,7 +62,7 @@ export function EffectsLayer() {
           <span
             key={r.id}
             dir="ltr"
-            className="absolute rounded-pill border border-cyan bg-cyan/15 px-3 py-1 label-mono whitespace-nowrap text-cyan normal-case"
+            className="absolute rounded-pill border border-neon bg-neon/15 px-3 py-1 label-mono whitespace-nowrap text-neon normal-case"
             style={{ left: r.x, top: r.y - 28, animation: 'pop-in 800ms var(--ease-back) forwards' }}
           >
             {r.text}
@@ -74,8 +74,8 @@ export function EffectsLayer() {
         {toast && (
           <p
             key={toast.id}
-            className={`rounded-pill border bg-navy-900/95 px-5 py-3 font-mono text-mono text-ink shadow-panel backdrop-blur-md ${
-              toast.isError ? 'border-err' : 'border-ok'
+            className={`rounded-pill border bg-base-1/95 px-5 py-3 font-mono text-mono text-fg shadow-panel backdrop-blur-md ${
+              toast.isError ? 'border-bad' : 'border-good'
             }`}
             style={{ animation: 'fade-hold 2200ms linear forwards' }}
           >

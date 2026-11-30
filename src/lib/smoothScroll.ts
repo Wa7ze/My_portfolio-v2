@@ -1,6 +1,7 @@
 import Lenis from 'lenis';
 import { gsap, ScrollTrigger } from './gsap';
 import { debugTuning } from '../story/config';
+import { scrollTopFor } from './holds';
 import { easeInOutCubic, MOTION, prefersReducedMotion } from './motion';
 
 let lenis: Lenis | null = null;
@@ -30,9 +31,9 @@ function maxScroll(): number {
   return Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
 }
 
-/** Document Y of an element's top edge. */
+/** The scroll position that brings an element's top edge to the top of the viewport (hold-aware). */
 export function offsetTop(el: Element): number {
-  return el.getBoundingClientRect().top + window.scrollY;
+  return scrollTopFor(el);
 }
 
 /**

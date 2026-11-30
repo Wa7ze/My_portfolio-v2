@@ -6,7 +6,8 @@ import { toggleTerminal } from '../../lib/events';
 import { goToSection } from '../../lib/navigation';
 import { useLocale } from '../../state/locale';
 import { useScrollState } from '../../state/scrollStore';
-import { CloseIcon, MenuIcon } from '../ui/Icons';
+import { useTheme } from '../../state/theme';
+import { CloseIcon, MenuIcon, MoonIcon, SunIcon } from '../ui/Icons';
 
 const LONG_PRESS_MS = 500;
 
@@ -19,6 +20,8 @@ export function NavBar() {
   const { t, locale, setLocale } = useLocale();
   const active = useScrollState((s) => s.active);
   const [open, setOpen] = useState(false);
+  const [theme, setTheme] = useTheme();
+  const light = theme === 'light';
   const pressTimer = useRef(0);
   const longPressed = useRef(false);
 
@@ -49,8 +52,8 @@ export function NavBar() {
           onClick={() => setLocale(l)}
           className={`rounded-sm border px-2.5 py-1 label-mono transition-colors ${
             locale === l
-              ? 'border-cyan bg-cyan text-navy-950'
-              : 'border-line-strong text-ink-2 hover:border-cyan hover:text-cyan'
+              ? 'border-neon bg-neon text-on-neon'
+              : 'border-edge-strong text-fg-2 hover:border-neon hover:text-neon'
           }`}
         >
           {l.toUpperCase()}
@@ -59,10 +62,25 @@ export function NavBar() {
     </div>
   );
 
+  // Theme toggle (STORY.md "Color system"): dark by default, remembered. Shown in the bar at every width.
+  const themeToggle = (
+    <button
+      type="button"
+      data-theme-toggle
+      aria-pressed={light}
+      aria-label={light ? t.themeToDark : t.themeToLight}
+      title={light ? t.themeToDark : t.themeToLight}
+      onClick={() => setTheme(light ? 'dark' : 'light')}
+      className="grid size-11 shrink-0 place-items-center rounded-md border border-edge-strong text-xl text-neon transition-[box-shadow,border-color] hover:border-neon hover:shadow-glow-cyan"
+    >
+      {light ? <MoonIcon /> : <SunIcon />}
+    </button>
+  );
+
   return (
     <header data-intro-hide className="fixed inset-x-0 top-0 z-nav">
-      <div className="border-b border-line bg-navy-950/70 px-5 backdrop-blur-[var(--blur-nav)] sm:px-8">
-        <div className="mx-auto flex h-16 max-w-content items-center gap-6 lg:max-w-none">
+      <div className="nav-neon border-b border-edge bg-base-0/70 px-5 backdrop-blur-[var(--blur-nav)] sm:px-8">
+        <div className="mx-auto flex h-16 max-w-content items-center gap-3 sm:gap-6 lg:h-[4.5rem] lg:max-w-none">
           <a
             href="#home"
             aria-label={wire.a11y.homeLink}
@@ -84,10 +102,10 @@ export function NavBar() {
             onPointerUp={() => window.clearTimeout(pressTimer.current)}
             onPointerLeave={() => window.clearTimeout(pressTimer.current)}
             onContextMenu={(e) => longPressed.current && e.preventDefault()}
-            className="font-display text-body font-bold whitespace-nowrap text-ink select-none"
+            className="brand-neon font-display text-brand font-bold tracking-tight whitespace-nowrap text-fg select-none"
           >
             <span
-              className="me-2 inline-block size-2 rounded-pill bg-amber align-middle shadow-glow-amber"
+              className="me-2 inline-block size-2 rounded-pill bg-warm align-middle shadow-glow-amber"
               aria-hidden="true"
             />
             {t.brand}
@@ -104,13 +122,13 @@ export function NavBar() {
                       aria-current={isActive ? 'true' : undefined}
                       onClick={(e) => navigate(e, s.id)}
                       className={`group relative block px-2.5 py-2 text-[0.9rem] transition-colors lg:px-3 ${
-                        isActive ? 'font-semibold text-cyan' : 'text-ink-2 hover:text-ink'
+                        isActive ? 'font-semibold text-neon' : 'text-fg-2 hover:text-fg'
                       }`}
                     >
                       {s.navKey && t.nav[s.navKey]}
                       <span
                         aria-hidden="true"
-                        className={`absolute inset-x-0 -bottom-0.5 mx-auto h-0.5 rounded-pill bg-cyan transition-[width] duration-150 ${
+                        className={`absolute inset-x-0 -bottom-0.5 mx-auto h-0.5 rounded-pill bg-neon transition-[width] duration-150 ${
                           isActive ? 'w-4' : 'w-0'
                         }`}
                       />
@@ -121,6 +139,7 @@ export function NavBar() {
             </ul>
           </nav>
           <div className="hidden md:block">{localeSwitch}</div>
+          <div className="ms-auto md:ms-0">{themeToggle}</div>
 
           <button
             type="button"
@@ -128,7 +147,7 @@ export function NavBar() {
             aria-controls="mobile-menu"
             aria-label={open ? t.closeMenu : t.openMenu}
             onClick={() => setOpen((o) => !o)}
-            className="ms-auto grid size-11 place-items-center rounded-md text-2xl text-ink md:hidden"
+            className="grid size-11 place-items-center rounded-md text-2xl text-fg md:hidden"
           >
             {open ? <CloseIcon /> : <MenuIcon />}
           </button>
@@ -136,7 +155,7 @@ export function NavBar() {
       </div>
 
       {open && (
-        <div id="mobile-menu" className="border-b border-line bg-navy-950/95 backdrop-blur-xl md:hidden">
+        <div id="mobile-menu" className="border-b border-edge bg-base-0/95 backdrop-blur-xl md:hidden">
           <nav aria-label={wire.a11y.primaryNav} className="px-5 py-3">
             <ul>
               {navSections.map((s) => {
@@ -148,7 +167,7 @@ export function NavBar() {
                       aria-current={isActive ? 'true' : undefined}
                       onClick={(e) => navigate(e, s.id)}
                       className={`block rounded-sm px-3 py-3 text-lead ${
-                        isActive ? 'font-semibold text-cyan' : 'text-ink'
+                        isActive ? 'font-semibold text-neon' : 'text-fg'
                       }`}
                     >
                       {s.navKey && t.nav[s.navKey]}
@@ -157,7 +176,7 @@ export function NavBar() {
                 );
               })}
             </ul>
-            <div className="mt-2 flex items-center justify-end border-t border-line pt-4 pb-2">
+            <div className="mt-2 flex items-center justify-end border-t border-edge pt-4 pb-2">
               {localeSwitch}
             </div>
           </nav>

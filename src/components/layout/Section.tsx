@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { sectionById } from '../../content/sections';
+import { sectionById, sectionTone } from '../../content/sections';
 import type { SectionId } from '../../content/types';
 import { useScrollState } from '../../state/scrollStore';
 import { Eyebrow } from '../ui/Panel';
@@ -29,6 +29,7 @@ export function Section({
     <section
       id={id}
       aria-labelledby={headingId}
+      data-tone={sectionTone(id)}
       tabIndex={-1}
       className={`relative scroll-mt-16 px-5 py-20 outline-none sm:px-8 md:py-28 ${
         fullHeight ? 'flex min-h-dvh items-center pt-28' : ''
@@ -45,7 +46,7 @@ export function Section({
 /** Section-level heading style. */
 export function SectionHeading({ id, children }: { id: string; children: ReactNode }) {
   return (
-    <h2 id={id} className="font-display text-h1 font-bold tracking-tight text-ink">
+    <h2 id={id} className="font-display text-h1 font-bold tracking-tight text-fg">
       {children}
     </h2>
   );

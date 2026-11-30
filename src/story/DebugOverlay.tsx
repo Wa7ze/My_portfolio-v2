@@ -91,11 +91,11 @@ export default function DebugOverlay() {
       data-interactive
       data-lenis-prevent
       data-story-debug
-      className="fixed start-3 bottom-3 z-terminal w-72 rounded-md border border-amber/60 bg-navy-950/95 p-4 font-mono text-mono text-ink shadow-panel"
+      className="fixed start-3 bottom-3 z-terminal w-72 rounded-md border border-warm/60 bg-base-0/95 p-4 font-mono text-mono text-fg shadow-panel"
     >
-      <p className="label-mono text-amber">story debug</p>
+      <p className="label-mono text-warm">story debug</p>
       <p className="mt-2 tabular-nums">
-        progress <span className="text-cyan">{progress.toFixed(4)}</span>
+        progress <span className="text-neon">{progress.toFixed(4)}</span>
       </p>
       <label className="mt-3 block">
         <span className="sr-only">Scrub master timeline</span>
@@ -106,7 +106,7 @@ export default function DebugOverlay() {
           step={0.001}
           value={progress}
           onChange={(e) => onSlide(Number(e.target.value))}
-          className="w-full accent-amber"
+          className="w-full accent-warm"
         />
       </label>
       <label className="mt-2 flex items-center gap-2">
@@ -118,7 +118,7 @@ export default function DebugOverlay() {
         hide content (story only)
       </label>
       <label className="mt-3 block">
-        scrub smoothing <span className="text-cyan tabular-nums">{story.scrub.toFixed(2)}s</span>
+        scrub smoothing <span className="text-neon tabular-nums">{story.scrub.toFixed(2)}s</span>
         <input
           type="range"
           min={0}
@@ -126,12 +126,12 @@ export default function DebugOverlay() {
           step={0.05}
           value={story.scrub}
           onChange={(e) => tune('scrub', Number(e.target.value))}
-          className="w-full accent-cyan"
+          className="w-full accent-neon"
           data-tune="scrub"
         />
       </label>
       <label className="mt-1 block">
-        lenis lerp <span className="text-cyan tabular-nums">{lerp.toFixed(2)}</span>
+        lenis lerp <span className="text-neon tabular-nums">{lerp.toFixed(2)}</span>
         <input
           type="range"
           min={0.02}
@@ -139,13 +139,13 @@ export default function DebugOverlay() {
           step={0.01}
           value={lerp}
           onChange={(e) => tune('lerp', Number(e.target.value))}
-          className="w-full accent-cyan"
+          className="w-full accent-neon"
           data-tune="lerp"
         />
       </label>
       <button
         type="button"
-        className="mt-1 rounded-sm border border-line-strong px-2 text-ink-2 hover:text-cyan"
+        className="mt-1 rounded-sm border border-edge-strong px-2 text-fg-2 hover:text-neon"
         onClick={() => {
           tune('scrub', STORY_SCRUB_SMOOTHING);
           tune('lerp', LENIS_LERP);
@@ -153,14 +153,14 @@ export default function DebugOverlay() {
       >
         reset ({STORY_SCRUB_SMOOTHING}s / {LENIS_LERP})
       </button>
-      <p className="mt-3 text-ink-3">
+      <p className="mt-3 text-fg-3">
         scenes: {scenes.length === 0 ? 'none registered' : '[range] arrive / depart'}
       </p>
-      <ul className="text-ink-2">
+      <ul className="text-fg-2">
         {scenes.map((s) => {
           const active = progress >= s.range[0] && progress <= s.range[1];
           return (
-            <li key={s.id} className={active ? 'text-amber' : undefined}>
+            <li key={s.id} className={active ? 'text-warm' : undefined}>
               {s.id} [{s.range[0]}, {s.range[1]}]{s.head.arrive !== undefined && ` ↓${s.head.arrive}`}
               {s.head.depart !== undefined && ` ↑${s.head.depart}`}
             </li>

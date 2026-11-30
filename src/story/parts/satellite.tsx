@@ -48,11 +48,11 @@ function Wing({ side }: { side: 1 | -1 }) {
           y={-h / 2 + 2}
           width={1}
           height={h - 4}
-          className="fill-navy-950"
+          className="fill-night-950"
           fillOpacity={0.7}
         />
       ))}
-      <rect x={x0 + 2} y={-0.5} width={w - 4} height={1} className="fill-navy-950" fillOpacity={0.7} />
+      <rect x={x0 + 2} y={-0.5} width={w - 4} height={1} className="fill-night-950" fillOpacity={0.7} />
       {Array.from({ length: cols * 2 }, (_, i) => (
         <rect
           key={i}
@@ -85,7 +85,7 @@ export function Satellite({ id, x, y }: { id: string; x: number; y: number }) {
         <g id={`${id}-power`} opacity={0}>
           <Glow cx={0} cy={0} rx={190} ry={110} color="cyan" opacity={0.55} />
         </g>
-        <Glow cx={0} cy={6} rx={140} ry={70} color="blue" opacity={0.35} />
+        <Glow cx={0} cy={6} rx={140} ry={70} color="cyan" opacity={0.35} />
         <Wing side={-1} />
         <Wing side={1} />
         {/* Glint sweeping across both panels on power-up (clipped to the cells). */}

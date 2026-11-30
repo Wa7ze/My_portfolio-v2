@@ -1,12 +1,13 @@
 import { createContext, useContext, useLayoutEffect, useState, type ReactNode } from 'react';
 import { gsap, ScrollTrigger } from '../lib/gsap';
-import { debugTuning, type Theme } from './config';
+import { debugTuning } from './config';
 import { signalIntroDone } from '../lib/introSignal';
 import { afterBoot, createIntro, shouldPlayIntro } from './intro';
 import { buildJourney, journeyIdle } from './journey';
 import { attachFrame, computeFrame, safeRange } from './layout';
 import { clearArms, startArmSolver } from './lib/armSolver';
 import { startIdle } from './lib/idle';
+import { neonFlicker } from './parts/neon';
 import { scenes } from './scenes';
 import { HEAD_W, sceneOrigin } from './world';
 
@@ -24,14 +25,12 @@ export interface StoryContextValue {
 
 const StoryContext = createContext<StoryContextValue | null>(null);
 
-/** The live master timeline (outside React: the cursor ink reads the current theme every stroke). */
+/** The live master timeline (outside React). */
 let liveTimeline: gsap.core.Timeline | null = null;
 
-/** Theme of the scene at the current story progress (blue before the story is built). */
-export function currentStoryTheme(): Theme {
-  const p = liveTimeline?.progress() ?? 0;
-  const scene = scenes.find((s) => p >= s.range[0] && p < s.range[1]) ?? scenes[scenes.length - 1];
-  return (liveTimeline && scene?.theme) || 'blue';
+/** Current story progress (0 before the story is built). */
+export function currentStoryProgress(): number {
+  return liveTimeline?.progress() ?? 0;
 }
 
 export const isDebug = () => new URLSearchParams(window.location.search).has('debug');
@@ -108,7 +107,10 @@ export function StoryProvider({ children }: { children: ReactNode }) {
 
           // Arms: placed every frame from the scrubbed hand targets (2-bone IK, joint limits).
           const stopArms = startArmSolver();
-          const idles = reduced ? [] : scenes.flatMap((s) => s.idle?.() ?? []);
+          // Idle loops (+ one failing neon tube per floor); none under reduced motion.
+          const idles = reduced
+            ? []
+            : scenes.flatMap((s, i) => [...(s.idle?.() ?? []), ...neonFlicker(`${s.id}-sign`, 71 + i * 13)]);
           const head = reduced ? null : journeyIdle();
           const stopIdle = reduced
             ? () => {}

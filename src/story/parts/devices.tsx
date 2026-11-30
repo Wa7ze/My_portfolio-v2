@@ -6,7 +6,7 @@ import { ContactShadow, Glow, type GlowColor } from './props';
 
 /*
  * Desk equipment (STORY.md "Props and equipment detail"), in the bodies' cel-shaded flat style:
- * a base, a navy shadow strip, a highlight edge and contact shadows. Theme tokens only.
+ * a base, a dark shadow strip, a highlight edge and contact shadows. Tokens only.
  * All coordinates are scene-local (1920×1080).
  */
 
@@ -67,6 +67,7 @@ export function Monitor({
       />
       {/* Stand: neck + oval base. */}
       <path
+        data-device
         d={`M${cx - 9} ${bottom - 4} L${cx + 9} ${bottom - 4} L${cx + 12} ${DESK_Y - 6} L${cx - 12} ${DESK_Y - 6} Z`}
         className="fill-story-charcoal"
       />
@@ -76,11 +77,23 @@ export function Monitor({
         fillOpacity={0.5}
       />
       <ContactShadow cx={cx} cy={DESK_Y} rx={w * 0.28} ry={5} />
-      <ellipse cx={cx} cy={DESK_Y - 4} rx={w * 0.22} ry={5} className="fill-story-charcoal" />
+      <ellipse data-device cx={cx} cy={DESK_Y - 4} rx={w * 0.22} ry={5} className="fill-story-charcoal" />
       <ellipse cx={cx} cy={DESK_Y - 5.5} rx={w * 0.2} ry={3} className="fill-story-charcoal-hi" />
       <g transform={persp}>
         {/* Frame: body, shadow strip, rim highlight, chin, power LED. */}
-        <rect x={x0} y={top} width={w} height={h} rx={7} className="fill-story-black" />
+        <rect data-device x={x0} y={top} width={w} height={h} rx={7} className="fill-story-black" />
+        {/* Neon edge (STORY.md "Neon city": monitor edges): halo + white-hot core. */}
+        <rect
+          x={x0}
+          y={top}
+          width={w}
+          height={h}
+          rx={7}
+          fill="none"
+          className="stroke-halo-cyan"
+          strokeOpacity={0.22}
+          strokeWidth={5}
+        />
         <rect x={x0 + w - 6} y={top + 3} width={4} height={h - 6} rx={2} className="fill-story-shadow" />
         <rect
           x={x0 + 0.75}
@@ -88,8 +101,9 @@ export function Monitor({
           width={w - 1.5}
           height={h - 1.5}
           rx={6.5}
-          className="stroke-story-charcoal-hi"
-          strokeWidth={1.5}
+          className="stroke-tube-cyan"
+          strokeOpacity={0.7}
+          strokeWidth={1.2}
           fill="none"
         />
         <rect
@@ -163,7 +177,7 @@ function Fan({
       {rgb && (
         <circle cx={cx} cy={cy} r={r} className="stroke-story-rgb-violet" strokeWidth={1.6} fill="none" />
       )}
-      <circle cx={cx} cy={cy} r={r - 1} className="fill-navy-950" />
+      <circle cx={cx} cy={cy} r={r - 1} className="fill-night-950" />
       <g id={id}>
         {Array.from({ length: 7 }, (_, i) => (
           <path
@@ -199,7 +213,7 @@ export function PcTower({ id, x, w = 92, h = 200 }: { id: string; x: number; w?:
       <ContactShadow cx={x + w / 2} cy={DESK_Y} rx={w * 0.75} ry={8} />
       <Glow cx={x + w / 2} cy={top + h / 2} rx={w * 1.4} ry={h * 0.7} color="white" opacity={0.18} />
       {/* RGB spill around the case (cycles). */}
-      {(['purple', 'cyan', 'blue'] as const).map((c, i) => (
+      {(['violet', 'cyan', 'pink'] as const).map((c, i) => (
         <ellipse
           key={c}
           id={`${id}-rgb-${i}`}
@@ -214,7 +228,7 @@ export function PcTower({ id, x, w = 92, h = 200 }: { id: string; x: number; w?:
       {/* Feet + shell (white, cel shaded: a shadow strip on the back edge, a highlight on the front). */}
       <rect x={x + 6} y={DESK_Y - 4} width={14} height={4} rx={2} className="fill-story-charcoal" />
       <rect x={x + w - 20} y={DESK_Y - 4} width={14} height={4} rx={2} className="fill-story-charcoal" />
-      <rect x={x} y={top} width={w} height={h - 3} rx={7} fill="url(#story-case)" />
+      <rect data-device x={x} y={top} width={w} height={h - 3} rx={7} fill="url(#story-case)" />
       <rect x={x + w - 10} y={top + 4} width={7} height={h - 11} rx={3} className="fill-story-case-shade" />
       <rect x={x + 1.5} y={top + 2} width={2} height={h - 8} rx={1} className="fill-ink" fillOpacity={0.9} />
       {/* Top vents + front intake mesh (on the front edge strip). */}
@@ -235,7 +249,7 @@ export function PcTower({ id, x, w = 92, h = 200 }: { id: string; x: number; w?:
       <circle id={`${id}-led`} cx={x + w - 6.5} cy={top + 10} r={2.2} className="fill-cyan" />
       {/* Inside, through the glass. */}
       <svg x={gx} y={gy} width={gw} height={gh} viewBox={`0 0 ${gw} ${gh}`}>
-        <rect width={gw} height={gh} className="fill-navy-950" />
+        <rect width={gw} height={gh} className="fill-night-950" />
         <rect width={gw} height={gh} className="fill-story-rgb-violet" fillOpacity={0.08} />
         {/* Motherboard: PCB, VRM heatsinks, PCIe slots. */}
         <rect x={4} y={4} width={gw - 20} height={gh * 0.6} rx={2} className="fill-story-pcb" />
@@ -482,11 +496,11 @@ export function GamingMouse({ id, cx, y = DESK_Y }: { id: string; cx: number; y?
     <g id={id}>
       <path
         d={`M${cx - 34} ${y - 1} L${cx + 34} ${y - 1} L${cx + 30} ${y - 7} L${cx - 30} ${y - 7} Z`}
-        className="fill-navy-950"
+        className="fill-night-950"
       />
       <path
         d={`M${cx - 34} ${y - 1} L${cx + 34} ${y - 1}`}
-        className="stroke-theme-purple"
+        className="stroke-violet"
         strokeOpacity={0.6}
         strokeWidth={1.2}
       />
@@ -610,7 +624,7 @@ export function DeskMic({ id, clampX, mouth }: { id: string; clampX: number; mou
             fillOpacity={0.6}
           />
         ))}
-        <circle cx={mic.x + 8} cy={mic.y - 3} r={1.3} className="fill-theme-purple" />
+        <circle cx={mic.x + 8} cy={mic.y - 3} r={1.3} className="fill-violet" />
       </g>
       <ellipse cx={pop.x} cy={pop.y} rx={5} ry={13} className="fill-story-charcoal" fillOpacity={0.35} />
       <ellipse

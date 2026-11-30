@@ -14,17 +14,17 @@ export function Experience() {
         {experience[locale].map((job, i) => (
           <li key={job.company} className="panel p-6 sm:p-8">
             <div className="flex flex-wrap items-center gap-3">
-              <span dir="ltr" className="rounded-sm bg-amber/10 px-2 py-1 label-mono text-amber">
+              <span dir="ltr" className="rounded-sm bg-warm/10 px-2 py-1 label-mono text-warm">
                 {wire.experienceRowLabel(i + 1)}
               </span>
-              <span className="ms-auto font-mono text-mono text-ink-3">{job.period}</span>
+              <span className="ms-auto font-mono text-mono text-fg-3">{job.period}</span>
             </div>
-            <h3 className="mt-4 font-display text-h3 font-semibold text-ink">{job.role}</h3>
-            <p className="mt-1 font-mono text-mono text-ink-2">{job.company}</p>
+            <h3 className="mt-4 font-display text-h3 font-semibold text-fg">{job.role}</h3>
+            <p className="mt-1 font-mono text-mono text-fg-2">{job.company}</p>
             <ul className="mt-6 grid gap-3">
               {job.bullets.map((b) => (
-                <li key={b} className="flex gap-3 text-body text-ink-2">
-                  <span aria-hidden="true" dir="ltr" className="shrink-0 font-mono text-amber">
+                <li key={b} className="flex gap-3 text-body text-fg-2">
+                  <span aria-hidden="true" dir="ltr" className="shrink-0 font-mono text-warm">
                     {wire.experienceBulletPrefix.trim()}
                   </span>
                   <span>{b}</span>

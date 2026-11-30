@@ -85,7 +85,7 @@ const head = bake(markup.svg);
 
 const { w } = markup;
 /**
- * Square icon SVG. `pad` = margin around the head (fraction of the side), `bg` = navy tile or none,
+ * Square icon SVG. `pad` = margin around the head (fraction of the side), `bg` = dark tile or none,
  * `stroke` = outline width (thicker for 16/32px so the shell reads).
  */
 function iconSvg({ pad, bg, rounded = false, stroke = 2.5 }) {
@@ -93,7 +93,7 @@ function iconSvg({ pad, bg, rounded = false, stroke = 2.5 }) {
   const half = side / 2;
   const body = head.replace(/stroke-width="2.5"/g, `stroke-width="${stroke}"`);
   const tile = bg
-    ? `<defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${color('navy-800')}"/><stop offset="1" stop-color="${color('navy-950')}"/></linearGradient></defs>
+    ? `<defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${color('night-800')}"/><stop offset="1" stop-color="${color('night-950')}"/></linearGradient></defs>
   <rect x="${-half}" y="${-half}" width="${side}" height="${side}" rx="${rounded ? side * 0.22 : 0}" fill="url(#bg)"/>`
     : '';
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${-half} ${-half} ${side} ${side}">

@@ -40,7 +40,7 @@ Legend: `[x]` = verified in the new site · `✎ Changed (decision)` = verified 
 - [x] `<title>`: `Mazen Matran` — ✎ **Changed (decision):** the tab title is `Mazen Matran | Portfolio` (user decision, 2026-11-27; not translated).
 - [x] Flutter app title (`MaterialApp.title`, used as the runtime tab title): `Mazen Matran — Portfolio`. `lib/app.dart` — ✔ **Resolved:** superseded; the title is now `Mazen Matran | Portfolio`.
 - [x] `meta description`: `Mazen Matran | Software Engineer building with Flutter, Python, and AI.` — ✎ **Changed (decision):** em dash replaced with a pipe (legacy: `Mazen Matran — Software Engineer…`).
-- [x] `meta theme-color`: `#0A0E1A` (to be replaced by the new navy token) — ✎ **Changed (decision):** `#0B1426` (new navy).
+- [x] `meta theme-color`: `#0A0E1A` (to be replaced by the new navy token) — ✎ **Changed (decision):** `#0B1426` (new navy). **Pass 7:** `#0A0A0C` (dark base), switched to `#FAF8F5` at runtime on the light theme.
 - [x] `og:title`: `Mazen Matran | Software Engineer` — ✎ **Changed (decision):** em dash replaced with a pipe (legacy: `Mazen Matran — Software Engineer…`).
 - [x] `og:description`: `Building innovative solutions with Flutter, Python, and AI.`
 - [x] `og:type`: `website`
@@ -59,7 +59,7 @@ Legend: `[x]` = verified in the new site · `✎ Changed (decision)` = verified 
 - [x] `name`: `mazen_portfolio` · `short_name`: `mazen_portfolio` — ✎ **Changed (decision):** `Mazen Matran | Portfolio` / `Mazen Matran`.
 - [x] `description`: `A new Flutter project.` — ✔ **Resolved:** replaced by the meta description.
 - [x] `start_url`: `.` · `display`: `standalone` · `orientation`: `portrait-primary` · `prefer_related_applications`: `false` — ✎ **Changed (decision):** `start_url` is `/` (same page).
-- [x] `background_color` / `theme_color`: `#0175C2` (Flutter default blue) — ✔ **Resolved:** `#0B1426` (navy).
+- [x] `background_color` / `theme_color`: `#0175C2` (Flutter default blue) — ✔ **Resolved:** `#0B1426` (navy). **Pass 7:** `#0A0A0C` (dark base).
 - [x] icons: `icons/Icon-192.png` (192), `icons/Icon-512.png` (512), `icons/Icon-maskable-192.png` (192, maskable), `icons/Icon-maskable-512.png` (512, maskable) — ✎ **Changed (decision):** same filenames, new `<mm/>` monogram artwork (§7.4).
 
 ### 1.3 Boot loader (`web/index.html`, inline CSS and JS)
@@ -81,9 +81,9 @@ Shown before Flutter starts and removed by `window.bootDone()` (`lib/main.dart`)
 - [x] Control: `EN` / `AR` pill pair in the nav bar (active pill filled cyan).
 
 ### 1.5 Theme
-- [ ] Dark (default on every load) and Light themes. The toggle is session-only. `lib/core/app_state.dart` `ThemeController` — ✗ **Not ported:** dark navy only (user decision). The site is always dark.
+- [ ] Dark (default on every load) and Light themes. The toggle is session-only. `lib/core/app_state.dart` `ThemeController` — ✗ ~~Not ported: dark navy only.~~ ✎ **Changed (user decision 2026-11-30):** dark (default) and light themes are back, with a toggle in the header; unlike legacy, the choice is **remembered** in localStorage. New UI strings (not ported content, wording open to change): EN "Switch to light theme" / "Switch to dark theme", AR "التبديل إلى المظهر الفاتح" / "التبديل إلى المظهر الداكن" (the toggle's accessible label).
 - [ ] Toggle: icon button (moon `dark_mode_outlined` when dark, sun `light_mode_outlined` when light). Accessible label `Dark mode` / `Light mode` (AR `الوضع الداكن` / `الوضع الفاتح`). `lib/navigation/nav_bar.dart` — ✗ **Not ported:** no theme toggle (user decision).
-- [x] **The new design brief is dark navy only.** Keep a light theme (designed in the new palette), or drop the toggle? Dropping it is a content/behavior removal, so I need your OK. — ✔ **Resolved:** light theme dropped (user decision).
+- [x] **The new design brief is dark navy only.** Keep a light theme (designed in the new palette), or drop the toggle? Dropping it is a content/behavior removal, so I need your OK. — ✔ **Resolved:** light theme dropped (user decision). **Superseded 2026-11-30:** light theme restored (STORY.md "Color system").
 
 ### 1.6 Fonts
 - [x] **No font files are bundled.** `AppFonts.display`/`mono` = `null` (platform default). JetBrains Mono and Space Grotesk were planned but never added (`lib/core/tokens.dart`, `docs/AUDIT.md`). The new site will pick a new type pairing; nothing needs porting. — ✎ **Changed (decision):** self-hosted Space Grotesk (display), JetBrains Mono (mono) and IBM Plex Sans Arabic (AR), with the Latin files preloaded.
@@ -505,7 +505,7 @@ All under `assets/images/` unless noted. Pixel sizes and byte sizes are measured
 | Approach section | Hidden until real principles exist | You |
 | Hidden content (Languages, CV preview, certificate images, teaser) | Shown | You |
 | Icons + manifest | New `<mm/>` monogram, navy manifest colours, real description | You |
-| Light theme | Dropped (dark navy only) | You |
+| Light theme | Restored 2026-11-30: dark default + light, toggle in the header, remembered | You |
 | Pak, request path | Left out of Phase 2 → story (STORY.md, docs/STORY_DEV.md) | You |
 | Portfolio project + footer | Rewritten for React/TS/GSAP | You |
 | Terminal `open …` | Fixed: actually opens | You |

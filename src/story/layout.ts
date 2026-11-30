@@ -15,7 +15,9 @@ export const STORY_SPLIT = 0.58;
 export const STORY_GAP = 0.02;
 export const DESKTOP_MIN = 1024;
 const MARGIN = 20; // screen px kept free around the focal box
-const HEADER = 64; // fixed nav height (--nav-height)
+/** Fixed nav height (--nav-height): 64px, 72px from 1024px (pass 7: bigger title). */
+const HEADER = 64;
+const HEADER_DESKTOP = 72;
 
 export interface FrameInfo {
   transform: string;
@@ -37,7 +39,7 @@ export function computeFrame(w: number, h: number, rtl: boolean): FrameInfo {
   const split = w * (STORY_SPLIT + STORY_GAP);
   const x0 = desktop ? (rtl ? 0 : split) : 0;
   const x1 = desktop ? (rtl ? w - split : w) : w;
-  const y0 = HEADER;
+  const y0 = desktop ? HEADER_DESKTOP : HEADER;
   const y1 = h;
   const k = Math.min(1, (x1 - x0 - 2 * MARGIN) / s / FOCAL.w, (y1 - y0 - 2 * MARGIN) / s / FOCAL.h);
   const tx = vx0 + (x0 + x1) / 2 / s;

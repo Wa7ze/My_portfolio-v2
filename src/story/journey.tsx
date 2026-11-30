@@ -154,64 +154,48 @@ export const journeyDebug: { geo: JourneyGeometry | null } = { geo: null };
 /** Default safe range for the first paint (1920×1080 desktop); the build replaces the path. */
 const FIRST_PAINT_SAFE = { min: -470, max: 1230 };
 
-/** The guiding line, coloured per floor by the scene themes (drawn BEHIND the scene mid layers). */
+/**
+ * The guiding line (drawn BEHIND the scene mid layers): a white-hot neon tube (STORY.md "Neon city"):
+ * a near-white core with a faint cyan halo and a fainter, wider hot-pink one. Dashed ahead of the head;
+ * solid and glowing on the part already travelled (dash offsets driven by the timeline).
+ */
 export function GuideLine({ scenes }: { scenes: readonly StoryScene[] }) {
   const geo = journeyGeometry(scenes, FIRST_PAINT_SAFE);
   const total = geo.curve.total;
-  const stopsGrad = scenes.flatMap((s, i) => {
-    const c = `var(--color-theme-${s.theme})`;
-    return [
-      { o: (i * H + 250) / (scenes.length * H), c },
-      { o: ((i + 1) * H - 250) / (scenes.length * H), c },
-    ];
-  });
+  const travelled = {
+    d: geo.curve.d,
+    fill: 'none',
+    strokeLinecap: 'round' as const,
+    strokeDasharray: `${total} ${total}`,
+    strokeDashoffset: total,
+  };
   return (
     <g id={STAGE_IDS.line}>
-      <defs>
-        <linearGradient
-          id="story-line-grad"
-          gradientUnits="userSpaceOnUse"
-          x1={0}
-          y1={0}
-          x2={0}
-          y2={scenes.length * H}
-        >
-          {stopsGrad.map((s, i) => (
-            <stop key={i} offset={Math.min(1, Math.max(0, s.o))} style={{ stopColor: s.c }} />
-          ))}
-        </linearGradient>
-      </defs>
       <path
         id={STAGE_IDS.guideLine}
         d={geo.curve.d}
         fill="none"
-        stroke="url(#story-line-grad)"
-        strokeOpacity={0.5}
+        className="stroke-tube-cyan"
+        strokeOpacity={0.45}
         strokeWidth={2.5}
         strokeDasharray="10 12"
         strokeLinecap="round"
       />
       <path
-        id={STAGE_IDS.guideGlow}
-        d={geo.curve.d}
-        fill="none"
-        stroke="url(#story-line-grad)"
-        strokeOpacity={0.22}
-        strokeWidth={14}
-        strokeLinecap="round"
-        strokeDasharray={`${total} ${total}`}
-        strokeDashoffset={total}
+        id={STAGE_IDS.guideHalo}
+        {...travelled}
+        className="stroke-halo-pink"
+        strokeOpacity={0.12}
+        strokeWidth={22}
       />
       <path
-        id={STAGE_IDS.guideTravelled}
-        d={geo.curve.d}
-        fill="none"
-        stroke="url(#story-line-grad)"
-        strokeWidth={3.5}
-        strokeLinecap="round"
-        strokeDasharray={`${total} ${total}`}
-        strokeDashoffset={total}
+        id={STAGE_IDS.guideGlow}
+        {...travelled}
+        className="stroke-halo-cyan"
+        strokeOpacity={0.3}
+        strokeWidth={9}
       />
+      <path id={STAGE_IDS.guideTravelled} {...travelled} className="stroke-tube-cyan" strokeWidth={3.2} />
     </g>
   );
 }
@@ -229,7 +213,7 @@ export function TravellingHead({ scenes }: { scenes: readonly StoryScene[] }) {
 
 type Camera = (y: number) => void;
 
-/** Background visibility by camera distance: 1 when centred, 0 by ~one floor away (theme cross-fade). */
+/** Background visibility by camera distance: 1 when centred, 0 by ~one floor away (tone cross-fade). */
 function bgOpacity(distance: number): number {
   const t = Math.min(1, Math.max(0, (distance / H - 0.3) / 0.65));
   return 1 - t * t * (3 - 2 * t);
@@ -287,9 +271,14 @@ export function buildJourney(
   journeyDebug.geo = geo;
   const pak = pakIds(STAGE_IDS.head);
   const total = geo.curve.total;
-  const lines = [`#${STAGE_IDS.guideTravelled}`, `#${STAGE_IDS.guideGlow}`];
+  const lines = [`#${STAGE_IDS.guideTravelled}`, `#${STAGE_IDS.guideGlow}`, `#${STAGE_IDS.guideHalo}`];
   // The path geometry depends on the viewport: write it before anything measures it.
-  for (const id of [STAGE_IDS.guideLine, STAGE_IDS.guideTravelled, STAGE_IDS.guideGlow]) {
+  for (const id of [
+    STAGE_IDS.guideLine,
+    STAGE_IDS.guideTravelled,
+    STAGE_IDS.guideGlow,
+    STAGE_IDS.guideHalo,
+  ]) {
     document.getElementById(id)?.setAttribute('d', geo.curve.d);
   }
   gsap.set(lines, { attr: { 'stroke-dasharray': `${total} ${total}` }, strokeDashoffset: total });
