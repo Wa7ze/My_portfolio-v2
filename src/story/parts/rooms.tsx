@@ -18,7 +18,7 @@ import {
 } from './props';
 import { GamingKeyboard, GamingMouse, keyboardIdle, Monitor, PcTower, pcIdle, screenSize } from './devices';
 import { headAt, idleOf, makePose, Rig, RigNear, type Pose, type Skin } from './rig';
-import { NeonSign, NeonStrip, type Neon, type SignShape } from './neon';
+import { NeonStrip, NeonTextSign, type Neon, type SignSpec } from './neon';
 
 /*
  * Rooms reused by several scenes (Section 5 = Section 0's client room; Sections 3–4 = Section 2's
@@ -96,21 +96,15 @@ export const clientTargets = (): Record<'N' | 'F', Record<string, TargetDef>> =>
   };
 };
 
-/** A room's neon sign (STORY.md "Neon city": one per floor; it is the floor's flickering tube). */
-export interface RoomSign {
-  id: string;
-  shape: SignShape;
-  neon: Neon;
-}
-
-export function ClientRoomBg({ neon, sign }: { neon: Neon; sign: RoomSign }) {
+/** The client's room (S0, S5) with the scene's neon text sign (STORY.md "Neon signs"). */
+export function ClientRoomBg({ neon, sign }: { neon: Neon; sign: SignSpec }) {
   return (
     <g>
       <Glow cx={CLIENT_BULB.x} cy={CLIENT_BULB.y} rx={900} ry={560} color="amber" opacity={0.26} />
       <Glow cx={1150} cy={560} rx={520} ry={320} color={neon} opacity={0.3} />
       <NightWindow x={240} y={230} w={260} h={250} />
       <Poster x={960} y={250} w={110} h={82} accent="amber" />
-      <NeonSign {...sign} x={1225} y={300} scale={0.82} />
+      <NeonTextSign {...sign} />
     </g>
   );
 }
@@ -122,18 +116,21 @@ export function ClientRoomMid({
   behindDesk,
   children,
   ceiling,
+  ceilingFlicker,
 }: {
   prefix: string;
   screen: ReactNode;
   pose: Pose;
   /** Neon strip along the ceiling edge. */
   ceiling?: Neon;
+  /** Seed: the ceiling strip flickers now and then. */
+  ceilingFlicker?: number;
   /** Drawn before the desk (S0: the cable runs, which pass behind the desk top). */
   behindDesk?: ReactNode;
   children?: ReactNode;
 }) {
   return (
-    <Storey ceiling={ceiling}>
+    <Storey ceiling={ceiling} ceilingFlicker={ceilingFlicker}>
       <ChairSide x={CLIENT_HIP.x} seatY={CLIENT_HIP.y} />
       <g data-focal>
         <Rig id={`${prefix}-client`} skin="client" hip={CLIENT_HIP} pose={pose} seated />
@@ -301,14 +298,14 @@ export function registerArms(
   registerArm(rigId, 'F', hip, targets.F, start.F, desk);
 }
 
-export function DevRoomBg({ neon, sign, strip }: { neon: Neon; sign: RoomSign; strip?: Neon }) {
+export function DevRoomBg({ neon, sign, strip }: { neon: Neon; sign: SignSpec; strip?: Neon }) {
   return (
     <g>
       <Glow cx={1040} cy={520} rx={760} ry={420} color={neon} opacity={0.22} />
       <Shelf x={250} y={360} w={260} />
       {strip && <NeonStrip x1={256} x2={504} y={372} neon={strip} width={2.4} />}
       <Poster x={300} y={470} w={150} h={110} accent="cyan" />
-      <NeonSign {...sign} x={600} y={215} scale={0.72} />
+      <NeonTextSign {...sign} />
     </g>
   );
 }
@@ -326,9 +323,7 @@ export function DevRoomMid({
   mainLight = 'cyan',
   sideLight = 'cyan',
   onDesk,
-  deskId,
   keyboardX = KEYBOARD_X,
-  overlay,
   skin = 'dev',
 }: {
   prefix: string;
@@ -350,12 +345,8 @@ export function DevRoomMid({
   sideLight?: GlowColor;
   /** Extra objects on the desk (in front of the monitors). */
   onDesk?: ReactNode;
-  /** Id of the group holding desk + monitors + PC (Section 4 shakes it). */
-  deskId?: string;
   /** Keyboard centre (Section 4 slides it right, out of the SHIP word's way). */
   keyboardX?: number;
-  /** Drawn on top of the whole room (e.g. a spotlight vignette). */
-  overlay?: ReactNode;
 }) {
   const dy = monitorTop - DEV_MONITORS.main.top;
   return (
@@ -365,7 +356,7 @@ export function DevRoomMid({
       <g id={`${prefix}-chair`}>
         <ChairSide x={DEV_HIP.x} seatY={DEV_HIP.y} />
       </g>
-      <g id={deskId}>
+      <g>
         <Desk x1={DEV_DESK.x1} x2={DEV_DESK.x2} />
         {deskStrip && (
           <NeonStrip
@@ -402,7 +393,6 @@ export function DevRoomMid({
         <Rig id={`${prefix}-dev`} skin={skin} hip={DEV_HIP} pose={pose} seated />
       </g>
       {onDesk}
-      {overlay}
     </Storey>
   );
 }
@@ -502,10 +492,13 @@ export function EditorScreen({
   w = DEV_MAIN_SCREEN.w,
   h = DEV_MAIN_SCREEN.h,
   caretId,
+  lineId,
 }: {
   w?: number;
   h?: number;
   caretId?: string;
+  /** Ids `${lineId}-${i}` on the code lines (S2 writes them on the scrubbed timeline). */
+  lineId?: string;
 }) {
   const step = (h - 28) / CODE.length;
   return (
@@ -531,7 +524,7 @@ export function EditorScreen({
         let x = 22 + indent;
         const y = 20 + i * step;
         return (
-          <g key={i}>
+          <g key={i} id={lineId ? `${lineId}-${i}` : undefined}>
             <rect
               x={5}
               y={y}
@@ -570,10 +563,13 @@ export function EditorScreen({
 /** Terminal (S2 secondary): prompt lines, output, a blinking cursor (`cursorId`). */
 export function TerminalScreen({
   cursorId,
+  rowId,
   w = DEV_SIDE_SCREEN.w,
   h = DEV_SIDE_SCREEN.h,
 }: {
   cursorId: string;
+  /** Ids `${rowId}-${i}` on the output rows (S2 prints them on the scrubbed timeline). */
+  rowId?: string;
   w?: number;
   h?: number;
 }) {
@@ -592,7 +588,7 @@ export function TerminalScreen({
       <rect width={w} height={11} className="fill-night-700" fillOpacity={0.8} />
       <rect x={w / 2 - 18} y={4} width={36} height={2.5} rx={1.2} className="fill-ink" fillOpacity={0.4} />
       {rows.map(([pc, pw, c, cw], i) => (
-        <g key={i}>
+        <g key={i} id={rowId ? `${rowId}-${i}` : undefined}>
           {pw > 0 && <rect x={8} y={18 + i * 11} width={pw} height={3} rx={1.5} className={`fill-${pc}`} />}
           <rect
             x={8 + (pw ? pw + 4 : 0)}

@@ -265,9 +265,14 @@
   );
   --selection: rgb(0 240 255 / 0.3);
   --backdrop: rgb(0 0 0 / 0.8);
-  /* S4 spotlight (the room dims round the SHIP button). */
-  --spot-mid: 0.75;
-  --spot-edge: 0.9;
+  /* Scrollbar (STORY.md neon city): a white-hot thumb with a faint cyan halo on a dark track. */
+  --sb-track: var(--color-base-0);
+  --sb-core: rgb(204 252 255 / 0.78);
+  --sb-core-hi: rgb(236 254 255 / 0.98);
+  --sb-halo: rgb(0 240 255 / 0.22);
+  --sb-halo-hi: rgb(0 240 255 / 0.42);
+  --sb-edge: rgb(0 240 255 / 0.35);
+  --sb-thumb: #9fdfe6;
 }
 
 /* ---------------------------------------------------------------- light theme
@@ -330,8 +335,14 @@
   );
   --selection: rgb(0 240 255 / 0.28);
   --backdrop: rgb(40 38 52 / 0.55);
-  --spot-mid: 0.32;
-  --spot-edge: 0.5;
+  /* Scrollbar: the white core outlined in deep cyan, a soft cyan halo, on the darker grey track. */
+  --sb-track: var(--color-base-1);
+  --sb-core: rgb(255 255 255 / 0.95);
+  --sb-core-hi: rgb(255 255 255 / 1);
+  --sb-halo: rgb(0 240 255 / 0.3);
+  --sb-halo-hi: rgb(0 240 255 / 0.5);
+  --sb-edge: rgb(0 101 122 / 0.75);
+  --sb-thumb: #3f8f9c;
 }
 
 /* Below 1024px the content is full width: the story plays behind it, dimmed, and panels get a

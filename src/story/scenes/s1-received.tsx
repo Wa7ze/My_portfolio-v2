@@ -2,7 +2,7 @@ import { gsap, MotionPathPlugin } from '../../lib/gsap';
 import { GLIDE } from '../lib/glide';
 import { arcCurve, flightRegistry } from '../lib/swervePath';
 import { pakIds } from '../pak/PakHead';
-import { NeonSign } from '../parts/neon';
+import { NeonTextSign } from '../parts/neon';
 import { ContactShadow, Glow, ServerRack, Storey } from '../parts/props';
 import { armSet, armTo, registerArm, type TargetDef } from '../lib/armSolver';
 import { handInit, headAt, makePose, Rig, RigNear, setPose } from '../parts/rig';
@@ -176,6 +176,7 @@ function Signal() {
 
 export const s1Received: StoryScene = {
   id: ID,
+  sections: ['about'],
   range: [0.12, 0.28],
   tone: 1,
   neon: 'lime',
@@ -186,11 +187,19 @@ export const s1Received: StoryScene = {
     Bg: () => (
       <g>
         <DistantRacks />
-        <NeonSign id={`${ID}-sign`} shape="signal" neon="lime" x={640} y={300} scale={0.8} />
+        <NeonTextSign
+          id={`${ID}-sign`}
+          lines={['REQUEST', 'RECEIVED']}
+          icon="signal"
+          neon="lime"
+          x={1150}
+          y={290}
+          scale={0.85}
+        />
       </g>
     ),
     Mid: () => (
-      <Storey ceiling="cyan">
+      <Storey ceiling="cyan" ceilingFlicker={61}>
         {[0, 1, 2, 3].map((i) => (
           <path
             key={i}
@@ -203,6 +212,25 @@ export const s1Received: StoryScene = {
         ))}
         <g data-focal>
           <ServerRack id={`${ID}-rack`} x={RACK.x} top={RACK.top} w={RACK.w} />
+          {/* The server processes the request while the ops person types (scrubbed progress). */}
+          <rect
+            x={RACK.x + 18}
+            y={RACK.top + 52}
+            width={RACK.w - 36}
+            height={4}
+            rx={2}
+            className="fill-night-700"
+          />
+          <rect
+            id={`${ID}-proc`}
+            x={RACK.x + 18}
+            y={RACK.top + 52}
+            width={RACK.w - 36}
+            height={4}
+            rx={2}
+            className="fill-ok"
+            fillOpacity={0.85}
+          />
         </g>
         <ContactShadow cx={HIP.x} rx={90} ry={12} />
         <g data-focal>
@@ -258,6 +286,10 @@ export const s1Received: StoryScene = {
       lead.forEach((el, i) => el?.setAttribute('stroke-dashoffset', String(-(d + (LEAD[i]?.[0] ?? 0)))));
     setLead(0);
     gsap.set(signal, { x: SIGNAL_FROM.x, y: SIGNAL_FROM.y, svgOrigin: '0 0' });
+    gsap.set(`#${ID}-proc`, {
+      svgOrigin: `${RACK.x + 18} ${RACK.top + 54}`,
+      scaleX: reduced ? 1 : 0,
+    });
     tl.fromTo(
       signal,
       { opacity: 0, scale: 0.3 },
@@ -323,6 +355,13 @@ export const s1Received: StoryScene = {
     tl.to(pak.eyes, { scale: 1, duration: 0.006, ease: 'sine.inOut' }, 0.196);
     tl.to(pak.exclaim, { opacity: 0, scale: 0.5, duration: 0.006, ease: 'power2.in' }, 0.2);
     armTo(tl, RIG_ID, 'N', 'keys', 0.2, 0.008);
+    // While he types, the server works through the request (a progress bar on the rack's display).
+    tl.fromTo(
+      `#${ID}-proc`,
+      { scaleX: 0 },
+      { scaleX: 1, duration: 0.036, ease: 'sine.inOut', immediateRender: false },
+      0.2,
+    );
     // The head leaves (0.238) → the hand drops back to the side.
     armTo(tl, RIG_ID, 'N', 'hang', 0.242, 0.016, { lift: 6 });
   },

@@ -1,7 +1,7 @@
 import Lenis from 'lenis';
 import { gsap, ScrollTrigger } from './gsap';
 import { debugTuning } from '../story/config';
-import { scrollTopFor } from './holds';
+import { landingY } from '../story/lib/scrollMap';
 import { easeInOutCubic, MOTION, prefersReducedMotion } from './motion';
 
 let lenis: Lenis | null = null;
@@ -31,25 +31,29 @@ function maxScroll(): number {
   return Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
 }
 
-/** The scroll position that brings an element's top edge to the top of the viewport (hold-aware). */
+/**
+ * The scroll position a jump to `el` lands on: its top at the viewport top; for a section that
+ * starts a story scene, exactly that scene's first frame (story/lib/scrollMap.ts).
+ */
 export function offsetTop(el: Element): number {
-  return scrollTopFor(el);
+  return landingY(el);
 }
 
 /**
  * Scroll to a Y position. Duration scales with distance between the legacy 700–1100ms bounds
  * (ease in-out cubic) unless `fixedMs` is given; reduced motion jumps instantly.
  */
-export function scrollToY(y: number, fixedMs?: number): void {
+export function scrollToY(y: number, fixedMs?: number, onComplete?: () => void): void {
   const target = Math.min(Math.max(0, y), maxScroll());
   if (!lenis) {
     window.scrollTo({ top: target, behavior: 'instant' });
+    onComplete?.();
     return;
   }
   const max = maxScroll();
   const fraction = max > 0 ? Math.min(1, Math.abs(target - window.scrollY) / max) : 0;
   const ms = fixedMs ?? MOTION.navScrollMin + (MOTION.navScrollMax - MOTION.navScrollMin) * fraction;
-  lenis.scrollTo(target, { duration: ms / 1000, easing: easeInOutCubic });
+  lenis.scrollTo(target, { duration: ms / 1000, easing: easeInOutCubic, onComplete: () => onComplete?.() });
 }
 
 export function scrollToElement(el: Element, fixedMs?: number): void {

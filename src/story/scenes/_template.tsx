@@ -11,12 +11,13 @@ const ID = 'template';
 
 export const templateScene: StoryScene = {
   id: ID,
+  sections: ['home'], // content sections this scene is tied to (STORY.md "Section mapping")
   range: [0, 0.2],
   tone: 0,
   neon: 'cyan',
   role: 'dev',
   dock: { x: 960, y: 420 }, // head point on this body (the guiding line passes exactly through it)
-  head: { arrive: 0.04, depart: 0.17 }, // absolute progress: the head rests here between these
+  head: { arrive: 0.04, depart: 0.17 }, // story time: the head rests here between these
   layers: {
     Bg: () => <Glow cx={960} cy={300} rx={600} color="amber" opacity={0.3} />,
     Mid: () => <circle id={`${ID}-dot`} cx={960} cy={600} r={18} className="fill-cyan" />,

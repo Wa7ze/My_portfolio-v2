@@ -2,6 +2,7 @@ import { gsap } from '../lib/gsap';
 import { signalIntroDone } from '../lib/introSignal';
 import { getLenis } from '../lib/smoothScroll';
 import { armStateOf } from './lib/armSolver';
+import { signPowerOn } from './parts/neon';
 import { handInit, handTo } from './parts/rig';
 import { CLIENT_BULB } from './parts/rooms';
 import { CLIENT_RIG } from './scenes/s0-idea';
@@ -17,6 +18,9 @@ import { STAGE_IDS } from './world';
  * The markup's default state IS the final frame, so skipping or never playing is always safe.
  */
 const BULB = `${CLIENT_BULB.x} ${CLIENT_BULB.y}`;
+/** The S0 neon sign (STORY.md "Neon signs": IDEA) powers on as the zoom-out reveals the room. */
+const SIGN = 's0-sign';
+const SIGN_LIT = `#${SIGN}-lit`;
 const SCROLL_KEYS = new Set([' ', 'ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End']);
 
 export interface Intro {
@@ -49,7 +53,7 @@ export function createIntro(): Intro {
   root.dataset.intro = 'playing';
   gsap.set(zoom, { scale: 2.4, svgOrigin: BULB });
   gsap.set(dark, { opacity: 0.94 });
-  gsap.set([lit, glow, halo], { opacity: 0 });
+  gsap.set([lit, glow, halo, SIGN_LIT], { opacity: 0 });
   gsap.set(halo, { scale: 0.3, svgOrigin: BULB });
   // Thinking: one hand on the chin, the other on the desk (the arm solver keeps them in contact).
   const hand = armStateOf(CLIENT_RIG, 'N');
@@ -92,6 +96,7 @@ export function createIntro(): Intro {
     tl.to(hand, { t: 1, duration: 0.7, ease: 'sine.inOut' }, 2.0);
   }
   handTo(tl, CLIENT_RIG, 'N', 'point', 1.3);
+  signPowerOn(tl, SIGN, 2.45, 0.6);
   handTo(tl, CLIENT_RIG, 'N', 'rest', 2.25);
   tl
     // Camera zooms out: the bulb floats above the client's head.

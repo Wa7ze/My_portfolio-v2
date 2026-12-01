@@ -7,9 +7,7 @@ import { useIdleWatcher } from './components/interaction/useIdleWatcher';
 import { LatencyCounter } from './components/layout/LatencyCounter';
 import { NavBar } from './components/layout/NavBar';
 import { SkipLink } from './components/layout/SkipLink';
-import { StoryHold } from './components/layout/StoryHold';
 import { StorySpacer } from './components/layout/StorySpacer';
-import { useStorySpacing } from './components/layout/useStorySpacing';
 import { About } from './components/sections/About';
 import { Approach } from './components/sections/Approach';
 import { Contact } from './components/sections/Contact';
@@ -53,7 +51,6 @@ export function App() {
 
 function Site() {
   useStartup();
-  useStorySpacing();
   useClickRouter();
   useIdleWatcher();
 
@@ -62,37 +59,25 @@ function Site() {
       <StoryStage />
       <SkipLink />
       <NavBar />
-      {/* Nested holds (src/lib/holds.ts): each level = the section that holds, a short gap, then the
-          rest of the page. The outermost level holds the Contact → Footer transition. */}
+      {/* No pinning (STORY.md): sections and short gaps in normal flow. Each scene is tied to its
+          section's real position (story/lib/scrollMap.ts); trips play while the gaps scroll by. */}
       <div data-intro-hide className="relative z-content">
-        <StoryHold>
-          <main id="main" tabIndex={-1} className="outline-none">
-            <StoryHold>
-              <Hero />
-              <StorySpacer />
-              <StoryHold>
-                <About />
-                <StorySpacer />
-                <StoryHold>
-                  <Skills />
-                  <StorySpacer />
-                  <StoryHold>
-                    <Projects />
-                    <Approach />
-                    <StorySpacer />
-                    <StoryHold>
-                      <Experience />
-                      <StorySpacer />
-                      <Contact />
-                    </StoryHold>
-                  </StoryHold>
-                </StoryHold>
-              </StoryHold>
-            </StoryHold>
-          </main>
+        <main id="main" tabIndex={-1} className="outline-none">
+          <Hero />
           <StorySpacer />
-          <Footer />
-        </StoryHold>
+          <About />
+          <StorySpacer />
+          <Skills />
+          <StorySpacer />
+          <Projects />
+          <Approach />
+          <StorySpacer />
+          <Experience />
+          <StorySpacer />
+          <Contact />
+        </main>
+        <StorySpacer />
+        <Footer />
       </div>
       <LatencyCounter />
       <EffectsLayer />
@@ -144,8 +129,22 @@ function useStartup() {
       refreshScrollStore();
     });
 
+    // Section sizes change with text reflow (fonts, language switch, viewport): re-measure the story's
+    // section knots (ScrollTrigger 'refresh') and the scroll store.
+    let reflow = 0;
+    const ro = new ResizeObserver(() => {
+      cancelAnimationFrame(reflow);
+      reflow = requestAnimationFrame(() => {
+        ScrollTrigger.refresh();
+        refreshScrollStore();
+      });
+    });
+    document.querySelectorAll('main section, #footer').forEach((el) => ro.observe(el));
+
     return () => {
       cancelAnimationFrame(raf);
+      cancelAnimationFrame(reflow);
+      ro.disconnect();
       unsubscribe();
       inputs.forEach((ev) => window.removeEventListener(ev, markScrolled));
     };

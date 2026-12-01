@@ -10,16 +10,11 @@ export const STORY_SCRUB_SMOOTHING = 1.3;
 export const LENIS_LERP = 0.1;
 
 /**
- * PACING: total scrollable length of the page, in viewport heights. Story progress maps 1:1 onto it,
- * so every section gets (range × this) vh of scroll at EVERY viewport and locale. The content is
- * held to this length by short gaps plus HOLDS where the content pauses (src/lib/holds.ts), never by
- * speeding the story up.
+ * PACING (STORY.md "SCENES ARE TIED TO CONTENT SECTIONS"): no pinning and no extra scroll. Story time
+ * is mapped onto the real section positions (story/lib/scrollMap.ts). A scene's own action keeps at
+ * least this share of the scroll between its landing and the next one (short sections).
  */
-export const STORY_SCROLL_VH = 30;
-/** Gap between two content sections (vh): half the old spacing, taller than the header. */
-export const STORY_GAP_VH = 0.24;
-/** How much of the next section peeks in at the bottom while a section holds (vh). */
-export const STORY_PEEK_VH = 0.14;
+export const STORY_MIN_OWN = 0.4;
 
 /** Base tone of a section / scene: alternating black / grey (dark), sugar white / darker grey (light). */
 export type Tone = 0 | 1;
@@ -41,3 +36,6 @@ export function debugTuning(): { scrub: number; lerp: number } {
     ? { scrub: read(TUNING_KEYS.scrub, STORY_SCRUB_SMOOTHING), lerp: read(TUNING_KEYS.lerp, LENIS_LERP) }
     : { scrub: STORY_SCRUB_SMOOTHING, lerp: LENIS_LERP };
 }
+
+/** Story time a neon sign's power-on takes (two blinks, then steady), ending as its scene starts. */
+export const SIGN_POWER_ON = 0.01;

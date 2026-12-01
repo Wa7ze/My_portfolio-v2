@@ -1,6 +1,6 @@
 /**
- * The short gap between two content sections (STORY.md "PACING": half the old spacing, the next
- * section peeks in at the bottom). Height `--story-gap`, set by useStorySpacing().
+ * The gap between two content sections (STORY.md "SECTION SPACING"): `max(6rem, 24vh)` in CSS. The
+ * trip between two story scenes plays while it scrolls by.
  */
 export function StorySpacer() {
   return <div aria-hidden="true" className="story-gap" />;

@@ -275,6 +275,7 @@ function Sparks() {
 
 export const s0Idea: StoryScene = {
   id: ID,
+  sections: ['home'],
   range: [0, 0.12],
   tone: 0,
   neon: 'cyan',
@@ -282,7 +283,12 @@ export const s0Idea: StoryScene = {
   dock: CLIENT_DOCK,
   head: { depart: 0.034 },
   layers: {
-    Bg: () => <ClientRoomBg neon="cyan" sign={{ id: `${ID}-sign`, shape: 'braces', neon: 'cyan' }} />,
+    Bg: () => (
+      <ClientRoomBg
+        neon="cyan"
+        sign={{ id: `${ID}-sign`, lines: ['IDEA'], icon: 'bulb', neon: 'amber', x: 1180, y: 300, scale: 0.9 }}
+      />
+    ),
     Mid: () => (
       <ClientRoomMid
         prefix={ID}

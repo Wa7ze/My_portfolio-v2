@@ -148,6 +148,8 @@ export function CustomCursor() {
 
     const onDown = (e: PointerEvent) => {
       if (e.pointerType !== 'mouse') return disable();
+      // A press on the page scrollbar (outside the layout viewport) drags the scrollbar: no ink.
+      if (e.clientX >= document.documentElement.clientWidth) return;
       onMove(e);
       pressed = true;
       if (e.button === 0 && e.isPrimary && isEmptyAt(e.target, e.clientX, e.clientY)) {

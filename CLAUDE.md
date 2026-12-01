@@ -60,8 +60,10 @@ Plumbing summary (details in `docs/STORY_DEV.md`):
 
 - `StoryStage` — fixed, full-viewport layer **behind** all content (`pointer-events: none`,
   z-index below content) holding one full-screen SVG.
-- `useStoryProgress` — one master GSAP timeline bound to page scroll via ScrollTrigger
-  (`trigger: document.body, start: "top top", end: "bottom bottom", scrub: true`).
+- `useStoryProgress` — one master GSAP timeline (duration 1 = story time) driven by page scroll: a
+  ScrollTrigger on `document.body` maps scroll onto story time through knots measured from the real
+  section positions (`src/story/lib/scrollMap.ts`, no pinning) and eases toward it with a smoothed scrub
+  (`STORY_SCRUB_SMOOTHING`); nav jumps set the target scene's first frame directly.
 - Debug overlay, enabled by `?debug` in the URL: current progress, ScrollTrigger markers, and a
   slider that scrubs the master timeline.
 - `src/story/scenes/` — each scene exports its SVG content and a function

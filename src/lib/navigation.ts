@@ -1,7 +1,8 @@
 import { sectionById, sectionForHash } from '../content/sections';
 import type { SectionId } from '../content/types';
 import { afterIntro } from './introSignal';
-import { jumpToY, offsetTop, scrollToElement } from './smoothScroll';
+import { navJump } from '../story/lib/scrollMap';
+import { jumpToY, offsetTop, scrollToY } from './smoothScroll';
 
 /**
  * Section navigation + URL hash sync (legacy lib/navigation/{nav_controller,hash_sync}.dart).
@@ -13,10 +14,21 @@ export function replaceHash(hash: string): void {
   if (window.location.hash !== `#${hash}`) window.history.replaceState(window.history.state, '', url);
 }
 
+/**
+ * Jumps to a section (STORY.md "NAVIGATION SYNC"): the page smooth-scrolls to the section's landing,
+ * and the story shows that point's frame directly (the scene's FIRST frame for a section that starts
+ * a scene) without playing the scenes in between.
+ */
+function jumpTo(el: Element, fixedMs?: number): void {
+  const y = offsetTop(el);
+  navJump(y, (done) => scrollToY(y, fixedMs, done));
+}
+
 export function goToSection(id: SectionId, fixedMs?: number): void {
   const el = document.getElementById(id);
   if (!el) return;
-  scrollToElement(el, fixedMs);
+  // During the on-load intro scrolling is locked: the jump runs as soon as the intro is over.
+  afterIntro(() => jumpTo(el, fixedMs));
   cancelPendingHash();
   replaceHash(sectionById(id).hash);
   // Move keyboard focus to the section so Tab continues from there.
@@ -58,8 +70,13 @@ export function goToInitialHash({ instant }: { instant: boolean }): void {
   const go = () => {
     const el = document.getElementById(target.id);
     if (!el) return;
-    if (instant) jumpToY(offsetTop(el));
-    else scrollToElement(el);
+    if (instant) {
+      const y = offsetTop(el);
+      navJump(y, (done) => {
+        jumpToY(y);
+        done();
+      });
+    } else jumpTo(el);
     replaceHash(target.hash);
   };
   if (instant) go();

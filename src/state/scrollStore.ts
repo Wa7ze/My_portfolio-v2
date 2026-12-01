@@ -46,9 +46,8 @@ function measure() {
   for (const s of visibleSections) {
     const el = document.getElementById(s.id);
     if (!el) continue;
-    // Visual position (sections may be held by sticky stacks: src/lib/holds.ts).
     const top = el.getBoundingClientRect().top;
-    // Reveal as soon as any of it is on screen, so the next section can peek in during a hold.
+    // Reveal as soon as any of it is on screen (the next section peeks in at the bottom).
     if (top < window.innerHeight && !revealed.has(s.id)) revealed = new Set([...revealed, s.id]);
     if (top + scrollY <= threshold) active = s.id;
   }

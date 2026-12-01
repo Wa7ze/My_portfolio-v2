@@ -5,7 +5,7 @@ import { gsap } from '../../lib/gsap';
  * scroll"; "small idle motion on the arms at all times").
  *
  * One gsap.ticker callback drives every channel:   value = base + gate(progress) × amp × wave(time)
- *  - `wave` is time-based (never scroll-locked): a sine sway, typing tap bursts, a scratch, a tremble,
+ *  - `wave` is time-based (never scroll-locked): a sine sway, typing tap bursts, a scratch,
  *    a heartbeat, a flicker.
  *  - `gate` fades a gesture's idle in and out with the moment it belongs to (e.g. scratching only while
  *    the head sits on the developer), read from the scrubbed timeline's CURRENT progress. Scrubbing
@@ -14,7 +14,7 @@ import { gsap } from '../../lib/gsap';
  * the scrubbed timeline animates.
  */
 
-export type Wave = 'sine' | 'tap' | 'scratch' | 'tremble' | 'beat' | 'flicker';
+export type Wave = 'sine' | 'tap' | 'scratch';
 
 export interface IdleChannel {
   /** CSS selector of the idle group. */
@@ -39,9 +39,6 @@ const DEFAULT_FREQ: Record<Wave, number> = {
   sine: 0.35,
   tap: 0.6,
   scratch: 3.2,
-  tremble: 1,
-  beat: 0.9,
-  flicker: 1,
 };
 
 function wave(kind: Wave, t: number): number {
@@ -56,15 +53,6 @@ function wave(kind: Wave, t: number): number {
     }
     case 'scratch':
       return Math.sin(TAU * t);
-    case 'tremble':
-      return 0.6 * Math.sin(TAU * 11 * t) + 0.4 * Math.sin(TAU * 17.3 * t);
-    case 'beat': {
-      // Heartbeat: two soft pulses (lub-dub) per cycle.
-      const pulse = (x: number) => Math.exp(-((x * 14) ** 2));
-      return pulse(c) + 0.6 * pulse(c - 0.22);
-    }
-    case 'flicker':
-      return Math.max(0, Math.sin(TAU * 7.3 * t) * Math.sin(TAU * 2.1 * t + 1.3));
   }
 }
 

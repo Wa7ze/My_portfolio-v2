@@ -1,4 +1,5 @@
 import type { FC } from 'react';
+import type { SectionId } from '../../content/types';
 import type { Tone } from '../config';
 import type { Neon } from '../parts/neon';
 import type { IdleChannel } from '../lib/idle';
@@ -40,6 +41,12 @@ export interface SceneBuildContext {
  */
 export interface StoryScene {
   id: string;
+  /**
+   * The content sections this scene is tied to, in page order (STORY.md "Section mapping"). The scene
+   * starts when the first one lands and its trip plays in the gap after the last one.
+   */
+  sections: readonly SectionId[];
+  /** Story-time range (the authored timing; mapped onto the real section positions, lib/scrollMap). */
   range: ProgressRange;
   /** Base tone of the floor (STORY.md "Color system": scenes alternate 0, 1, 0, …). */
   tone: Tone;
@@ -60,7 +67,7 @@ export interface StoryScene {
   /** Key of the stop the head leaves from (default 'dock'). */
   depart?: string;
   /**
-   * Head timing in ABSOLUTE page progress (STORY.md PACING): when the head comes to rest on this
+   * Head timing in ABSOLUTE story time: when the head comes to rest on this
    * body (`arrive`; omitted for the first scene) and when it leaves (`depart`; omitted for the last).
    * The trip between two bodies runs from one scene's `depart` to the next scene's `arrive`.
    */

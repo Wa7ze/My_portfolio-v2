@@ -63,6 +63,7 @@ function DeliveryScreen() {
 
 export const s5Delivered: StoryScene = {
   id: ID,
+  sections: ['contact', 'footer'],
   range: [0.8, 1],
   tone: 1,
   neon: 'cyan',
@@ -70,11 +71,30 @@ export const s5Delivered: StoryScene = {
   dock: CLIENT_DOCK,
   head: { arrive: 0.836 },
   layers: {
-    Bg: () => <ClientRoomBg neon="cyan" sign={{ id: `${ID}-sign`, shape: 'heart', neon: 'cyan' }} />,
+    Bg: () => (
+      <ClientRoomBg
+        neon="cyan"
+        sign={{
+          id: `${ID}-sign`,
+          lines: ['DELIVERED'],
+          icon: 'check',
+          neon: 'cyan',
+          x: 1160,
+          y: 392,
+          scale: 0.72,
+        }}
+      />
+    ),
     Mid: () => (
       <g>
         <ClientBulb prefix={ID} dim />
-        <ClientRoomMid prefix={ID} pose={CLIENT_BODY} screen={<DeliveryScreen />} ceiling="pink">
+        <ClientRoomMid
+          prefix={ID}
+          pose={CLIENT_BODY}
+          screen={<DeliveryScreen />}
+          ceiling="pink"
+          ceilingFlicker={83}
+        >
           {/* Soft glow pop where the zip lands. */}
           <g id={`${ID}-pop`} opacity={0}>
             <Glow cx={CLIENT_SCREEN_CENTRE.x} cy={CLIENT_SCREEN_CENTRE.y} rx={260} ry={180} color="amber" />

@@ -1,6 +1,10 @@
 @import 'tailwindcss';
 @import './theme.css';
 
+/* Neon classes built from a scene's neon at runtime (`stroke-halo-${neon}`, `fill-tube-${neon}`, …):
+   Tailwind can't see composed names, so every combination is generated here. */
+@source inline('{fill,stroke}-{halo,tube,core,deep}-{cyan,pink,violet,lime,amber}');
+
 /* ---------- Named z-index layers (values live in theme.css) ---------- */
 @utility z-story {
   z-index: var(--z-story);
@@ -56,18 +60,11 @@
   }
 }
 
-/* Gaps and holds between content sections (STORY.md "PACING"; sized by useStorySpacing.ts). */
+/* The gap between content sections (STORY.md "SECTION SPACING": half the original). The trip
+   between two scenes plays while it scrolls by (story/lib/scrollMap.ts). Taller than the header, so
+   the previous section is gone above it once the next one has landed. */
 .story-gap {
-  height: var(--story-gap, 24vh);
-  pointer-events: none;
-}
-.story-hold-stack {
-  position: sticky;
-}
-html.holds-static .story-hold-stack {
-  position: static;
-}
-.story-hold-room {
+  height: max(6rem, 24vh);
   pointer-events: none;
 }
 
@@ -308,4 +305,61 @@ html[data-intro='playing'] [data-intro-hide] {
 html[data-story-only] [data-intro-hide] {
   opacity: 0 !important;
   pointer-events: none;
+}
+
+/* ------------------------------------------------------------------ scrollbar
+   The page scrollbar as a white-hot neon tube (a near-white core inside a faint cyan halo) on the
+   section's dark track; slightly brighter on hover and while dragging. The native scrollbar stays in
+   charge (dragging emits native scroll events, which Lenis follows). Only for fine pointers: touch
+   browsers use overlay scrollbars that can't be styled. Chrome ignores ::-webkit-scrollbar once
+   scrollbar-color is set, so the standard properties are for engines without it (Firefox). */
+@media (hover: hover) and (pointer: fine) {
+  @supports not selector(::-webkit-scrollbar) {
+    html {
+      scrollbar-width: thin;
+      scrollbar-color: var(--sb-thumb) var(--sb-track);
+    }
+  }
+  ::-webkit-scrollbar {
+    width: 12px;
+    height: 12px;
+  }
+  ::-webkit-scrollbar-track,
+  ::-webkit-scrollbar-corner {
+    background: var(--sb-track);
+  }
+  ::-webkit-scrollbar-thumb {
+    border: 2px solid transparent;
+    border-radius: 999px;
+    background-clip: padding-box;
+    background-image: linear-gradient(
+      90deg,
+      var(--sb-halo),
+      var(--sb-core) 34%,
+      var(--sb-core) 66%,
+      var(--sb-halo)
+    );
+    box-shadow: inset 0 0 0 1px var(--sb-edge);
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background-image: linear-gradient(
+      90deg,
+      var(--sb-halo-hi),
+      var(--sb-core-hi) 30%,
+      var(--sb-core-hi) 70%,
+      var(--sb-halo-hi)
+    );
+  }
+  ::-webkit-scrollbar-thumb:active {
+    background-image: linear-gradient(
+      90deg,
+      var(--sb-halo-hi),
+      var(--sb-core-hi) 24%,
+      var(--sb-core-hi) 76%,
+      var(--sb-halo-hi)
+    );
+    box-shadow:
+      inset 0 0 0 1px var(--sb-edge),
+      inset 0 0 6px var(--sb-halo-hi);
+  }
 }

@@ -1,25 +1,32 @@
 import { createContext, useContext, useLayoutEffect, useState, type ReactNode } from 'react';
 import { gsap, ScrollTrigger } from '../lib/gsap';
-import { debugTuning } from './config';
+import { debugTuning, SIGN_POWER_ON, STORY_MIN_OWN } from './config';
 import { signalIntroDone } from '../lib/introSignal';
 import { afterBoot, createIntro, shouldPlayIntro } from './intro';
 import { buildJourney, journeyIdle } from './journey';
 import { attachFrame, computeFrame, safeRange } from './layout';
 import { clearArms, startArmSolver } from './lib/armSolver';
 import { startIdle } from './lib/idle';
-import { neonFlicker } from './parts/neon';
+import { getKnots, rebuildKnots, scrollFor, setNavJump, setScrollGroups, storyTimeAt } from './lib/scrollMap';
+import { neonIdles, signPowerOn } from './parts/neon';
 import { scenes } from './scenes';
 import { HEAD_W, sceneOrigin } from './world';
 
 export interface StoryContextValue {
-  /** Master timeline, normalized to duration 1 (timeline position === page progress). */
+  /** Master timeline, normalized to duration 1 (timeline position === story time). */
   timeline: gsap.core.Timeline;
-  /** The ScrollTrigger binding the timeline to page scroll (recreated when the scrub changes). */
+  /** The master ScrollTrigger (page scroll → story time through the section map). */
   trigger: ScrollTrigger;
+  /** Detaches the story from scroll (debug slider, checks): the timeline is then set directly. */
+  detach: (on: boolean) => void;
+  /** Scroll position for a story time (the inverse of the section map). */
+  scrollFor: (time: number) => number;
+  /** The current section map (scroll ↔ story time knots). */
+  knots: typeof getKnots;
   reduced: boolean;
   /** Current scrub smoothing (seconds). */
   scrub: number;
-  /** Live-tunes the scrub smoothing (?debug slider): recreates the ScrollTrigger, keeps the timeline. */
+  /** Live-tunes the scrub smoothing (?debug slider). */
   setScrub: (seconds: number) => void;
 }
 
@@ -28,7 +35,7 @@ const StoryContext = createContext<StoryContextValue | null>(null);
 /** The live master timeline (outside React). */
 let liveTimeline: gsap.core.Timeline | null = null;
 
-/** Current story progress (0 before the story is built). */
+/** Current story time (0 before the story is built). */
 export function currentStoryProgress(): number {
   return liveTimeline?.progress() ?? 0;
 }
@@ -42,13 +49,18 @@ function geometryKey(): string {
 }
 
 /**
- * Builds the ONE master GSAP timeline and binds it to page scroll with a SMOOTHED scrub:
- *   ScrollTrigger { trigger: body, start: 'top top', end: 'bottom bottom', scrub: STORY_SCRUB_SMOOTHING }
- * Each scroll input then plays a short, eased run of frames toward the new position (src/story/config).
- * The journey (guiding line, Pak's head, camera) and every scene add their tweens at their progress
- * ranges. Built inside gsap.matchMedia: the `reduced` branch gets static key frames, no intro and no
- * idles. The line and flight geometry depend on the viewport's safe range, so the whole story is
- * rebuilt (progress preserved by ScrollTrigger) when that range changes.
+ * Builds the ONE master GSAP timeline (duration 1 = story time) and drives it from page scroll:
+ * - SCENES ARE TIED TO CONTENT SECTIONS: scroll maps onto story time through knots measured from the
+ *   real section positions (lib/scrollMap.ts); no pinning, no extra scroll. One ScrollTrigger per
+ *   scene group (markers under ?debug) plus the master one; every refresh (resize, fonts, language
+ *   reflow) re-measures the knots.
+ * - SMOOTHED SCRUB: each scroll update eases the timeline toward the mapped time over
+ *   STORY_SCRUB_SMOOTHING seconds (never 1:1).
+ * - NAVIGATION SYNC: a nav jump freezes the scrub, cross-fades the stage to the target frame (set
+ *   directly: nothing in between plays) while the page scrolls, then resumes from there.
+ * Built inside gsap.matchMedia: the `reduced` branch gets static key frames, no intro and no idles.
+ * The line and flight geometry depend on the viewport's safe range, so the whole story is rebuilt
+ * when that range changes.
  */
 export function StoryProvider({ children }: { children: ReactNode }) {
   const [value, setValue] = useState<StoryContextValue | null>(null);
@@ -85,32 +97,131 @@ export function StoryProvider({ children }: { children: ReactNode }) {
               slideHead: journey.slideHead(i),
             }),
           );
-          // Pad to exactly 1 so positions map 1:1 to page progress.
+          // Neon signs (STORY.md "Neon signs"): each powers on as its scene starts (two blinks, then
+          // steady, ending as the head lands, so a nav landing shows it lit). S0's is lit by the
+          // intro; under reduced motion every sign is simply on.
+          scenes.forEach((s, i) => {
+            const id = `${s.id}-sign`;
+            if (!document.getElementById(id)) return;
+            if (reduced || i === 0 || s.head.arrive === undefined) gsap.set(`#${id}-lit`, { opacity: 1 });
+            else signPowerOn(timeline, id, s.head.arrive, SIGN_POWER_ON);
+          });
+          // Pad to exactly 1 so positions map 1:1 to story time.
           timeline.set({}, {}, 1);
 
+          // Section map: each scene's head timing ↔ its sections' real positions.
+          setScrollGroups(
+            scenes.map((s, i) => ({
+              id: s.id,
+              sections: s.sections,
+              arrive: s.head.arrive ?? 0,
+              depart: s.head.depart,
+              // S0's own action is the intro: its trip starts with the first scroll.
+              minOwn: i === 0 ? 0 : STORY_MIN_OWN,
+            })),
+          );
+
           let scrub = debugTuning().scrub;
-          const makeTrigger = () =>
-            ScrollTrigger.create({
-              trigger: document.body,
-              start: 'top top',
-              end: 'bottom bottom',
-              scrub,
-              animation: timeline,
-              markers: isDebug(),
-              // Never invalidate: start values are recorded once, in order.
-              invalidateOnRefresh: false,
+          let frozen = false;
+          let detached = false;
+          let scrubTween: gsap.core.Tween | null = null;
+          /** Eases the timeline toward the story time at the current scroll (or sets it at once). */
+          const drive = (instant = false) => {
+            if (frozen || detached) return;
+            const target = storyTimeAt(window.scrollY);
+            if (instant || scrub <= 0) {
+              scrubTween?.kill();
+              scrubTween = null;
+              timeline.progress(target);
+              return;
+            }
+            scrubTween = gsap.to(timeline, {
+              progress: target,
+              duration: scrub,
+              // Same ease as ScrollTrigger's own numeric scrub.
+              ease: 'expo.out',
+              overwrite: true,
             });
-          let trigger = makeTrigger();
+          };
+          const trigger = ScrollTrigger.create({
+            trigger: document.body,
+            start: 'top top',
+            end: 'bottom bottom',
+            onUpdate: () => drive(),
+            onRefresh: () => {
+              rebuildKnots();
+              drive();
+            },
+          });
+          // One trigger per scene group: start = the scene's landing, end = the next one's.
+          const groupTriggers = scenes.flatMap((s, i) => {
+            const el = document.getElementById(s.sections[0] ?? '');
+            const nextId = scenes[i + 1]?.sections[0];
+            const next = nextId ? document.getElementById(nextId) : null;
+            if (!el) return [];
+            return [
+              ScrollTrigger.create({
+                id: s.id,
+                trigger: el,
+                start: 'top top',
+                endTrigger: next ?? document.body,
+                end: next ? 'top top' : 'bottom bottom',
+                markers: isDebug(),
+              }),
+            ];
+          });
           liveTimeline = timeline;
           // Land on the current scroll position immediately on (re)build: no catch-up animation.
-          timeline.progress(trigger.progress);
+          rebuildKnots();
+          drive(true);
+
+          // Nav jumps: show the target frame directly while the page scrolls there.
+          setNavJump((time, scroll) => {
+            if (detached) {
+              scroll(() => {});
+              return;
+            }
+            frozen = true;
+            scrubTween?.kill();
+            scrubTween = null;
+            let released = false;
+            let safety = 0;
+            const inputs = ['wheel', 'touchstart', 'keydown'] as const;
+            const release = (landed: boolean) => {
+              if (released) return;
+              released = true;
+              window.clearTimeout(safety);
+              inputs.forEach((ev) => window.removeEventListener(ev, interrupt));
+              frozen = false;
+              // Landed: the map gives exactly the target frame, so there is nothing to catch up.
+              // Interrupted: ease from the target frame toward wherever the visitor is now.
+              drive(landed);
+            };
+            const interrupt = () => release(false);
+            const stage = document.getElementById('story-stage');
+            if (reduced || !stage) timeline.progress(time);
+            else {
+              // A soft cross-fade: out on the current frame, the target frame set while hidden, in.
+              gsap.to(stage, {
+                opacity: 0,
+                duration: 0.14,
+                ease: 'power1.out',
+                overwrite: true,
+                onComplete: () => {
+                  if (!released) timeline.progress(time);
+                  gsap.to(stage, { opacity: 1, duration: 0.22, ease: 'power1.in' });
+                },
+              });
+            }
+            inputs.forEach((ev) => window.addEventListener(ev, interrupt, { passive: true }));
+            safety = window.setTimeout(() => release(false), 3000);
+            scroll(() => release(true));
+          });
 
           // Arms: placed every frame from the scrubbed hand targets (2-bone IK, joint limits).
           const stopArms = startArmSolver();
-          // Idle loops (+ one failing neon tube per floor); none under reduced motion.
-          const idles = reduced
-            ? []
-            : scenes.flatMap((s, i) => [...(s.idle?.() ?? []), ...neonFlicker(`${s.id}-sign`, 71 + i * 13)]);
+          // Idle loops (+ the rare neon flickers); none under reduced motion.
+          const idles = reduced ? [] : [...scenes.flatMap((s) => s.idle?.() ?? []), ...neonIdles()];
           const head = reduced ? null : journeyIdle();
           const stopIdle = reduced
             ? () => {}
@@ -138,10 +249,20 @@ export function StoryProvider({ children }: { children: ReactNode }) {
               trigger,
               reduced,
               scrub,
+              detach: (on: boolean) => {
+                detached = on;
+                scrubTween?.kill();
+                scrubTween = null;
+                if (on) trigger.disable(false);
+                else {
+                  trigger.enable();
+                  drive(true);
+                }
+              },
+              scrollFor,
+              knots: getKnots,
               setScrub: (s: number) => {
                 scrub = s;
-                trigger.kill();
-                trigger = makeTrigger();
                 publish();
               },
             });
@@ -149,7 +270,10 @@ export function StoryProvider({ children }: { children: ReactNode }) {
           return () => {
             cancelBoot?.();
             intro?.kill();
+            setNavJump(null);
+            scrubTween?.kill();
             trigger.kill();
+            groupTriggers.forEach((t) => t.kill());
             idles.forEach((a) => a.kill());
             head?.tweens.forEach((a) => a.kill());
             head?.stop();

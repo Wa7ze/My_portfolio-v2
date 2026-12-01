@@ -78,6 +78,7 @@ function MeetingScreen() {
 
 export const s3Update: StoryScene = {
   id: ID,
+  sections: ['projects', 'approach'],
   range: [0.44, 0.62],
   tone: 1,
   neon: 'pink',
@@ -87,7 +88,11 @@ export const s3Update: StoryScene = {
   head: { arrive: 0.462, depart: 0.572 },
   layers: {
     Bg: () => (
-      <DevRoomBg neon="pink" strip="violet" sign={{ id: `${ID}-sign`, shape: 'bubble', neon: 'pink' }} />
+      <DevRoomBg
+        neon="pink"
+        strip="violet"
+        sign={{ id: `${ID}-sign`, lines: ['ON AIR'], box: true, neon: 'pink', x: 1000, y: 262, scale: 0.8 }}
+      />
     ),
     Mid: () => (
       <g>
@@ -173,6 +178,8 @@ export const s3Update: StoryScene = {
     handTo(tl, RIG_ID, 'N', 'open', 0.514);
     armTo(tl, RIG_ID, 'N', 'desk', 0.535, 0.014);
     handTo(tl, RIG_ID, 'N', 'rest', 0.54);
+    // … and the client answers briefly (the call goes on while Projects is read).
+    talk(meet.talk, 0.541, 4);
     // My cloud goes before my head leaves; the call (and its cloud) stays on screen.
     tl.to(small, { opacity: 0, scale: 0.6, duration: 0.008, ease: 'power2.in' }, 0.562);
     // The head leaves (0.572) → hands back to the thighs.

@@ -94,8 +94,8 @@ Anatomy (the limbs must be respected at all times):
 Motion:
 - Small amplitudes: idle motion is a few degrees or a few pixels (a slight finger tap, a tiny shift of
   weight, a slow wrist turn). Gestures are short and modest.
-- Slow, natural timing with soft eases (sine.inOut, power1/power2). No snappy back.out on limbs except
-  the SHIP slam.
+- Slow, natural timing with soft eases (sine.inOut, power1/power2). No snappy back.out on limbs, including
+  the SHIP press.
 - Overlapping action, gently: the shoulder starts the move, the elbow follows, the hand settles last.
 - At most ONE small gesture per character per scene (listed in the scene map). The rest of the time
   the arms rest naturally with only idle motion.
@@ -118,21 +118,31 @@ Motion:
   don't stack into a delayed, floaty feel. Make the value a single constant
   (STORY_SCRUB_SMOOTHING) and add a live slider for it, plus one for the Lenis lerp, to the ?debug
   overlay so I can find the best feel myself. Report the values you settled on.
-- PACING (mandatory): the story must play SLOWLY and calmly. The current speed is far too fast:
-  cut the amount of animation per scroll input to roughly a third.
-  - SECTION SPACING: the empty space between content sections is HALF of what it was. While reading
-    a section, the top of the NEXT section is visible at the bottom of the screen, but the PREVIOUS
-    section is not visible at the top.
-  - Keep the current story speed per scroll distance despite the shorter page: if the halved spacing
-    leaves too little scroll for a scene, pin that section while its scene plays rather than speeding
-    the story up. Propose the approach in plan mode.
-  - The head's travel between bodies, and every flight, takes at least about 1 viewport height of
-    scroll. Nothing crosses the screen in one or two wheel steps.
-  - Keep the smoothed scrub moderate (start around 1.2 to 1.5) so motion glides without lagging.
-  - Each beat must have enough scroll distance to read clearly. The SHIP slam is the only quick
-    moment, and even it should read clearly, not blink past.
-- Everything, including bursts, flashes, shockwaves, confetti and shakes, stays on the scrubbed
-  timeline, so scrolling back rewinds it and scrolling forward replays it.
+- SCENES ARE TIED TO CONTENT SECTIONS (mandatory). Each story scene belongs to one content section
+  (see "Section mapping"). Scene timing is computed from the REAL positions of those sections on the
+  page (one ScrollTrigger per section, recalculated on resize, font load and language switch), not
+  from fixed progress numbers.
+  - A scene's own action plays while its content section is on screen.
+  - The TRAVEL between two scenes (the head on the line, and any flight) plays exactly within the
+    scroll distance of the GAP between the two content sections: it starts as the current section
+    begins to leave and ends as the next section arrives. Travel length matches the gap distance.
+  - NO PINNING and no extra scroll anywhere. The user must never feel stuck scrolling through empty
+    space while waiting for an animation to finish.
+  - SECTION SPACING: the empty space between content sections stays as it is now (half of the
+    original). While reading a section, the top of the NEXT section is visible at the bottom of the
+    screen, but the PREVIOUS section is not visible at the top.
+  - Keep the smoothed scrub moderate so motion glides without lagging.
+- NAVIGATION SYNC (mandatory): clicking a nav link (or loading a URL with a section hash) lands on
+  that section with its scene at the START of the scene (its first frame, the head already landed
+  on that scene's body where applicable), never partway through. All sections are synchronized
+  this way.
+  - The story must not fast-forward or replay intermediate scenes while the page scrolls to the
+    target: during a nav jump, set the timeline directly to the target scene's start (soft
+    cross-fade of the stage is fine), then resume normal scrubbing.
+  - The section's scroll landing position (including the header offset) and its scene start must be
+    the same point, so manual scrolling to a section also shows the scene from its start.
+- Everything stays on the scrubbed timeline, so scrolling back rewinds it and scrolling forward
+  replays it.
 - Idle micro-motion (breathing, blinking LEDs, screen flicker, arm idles) uses separate looping
   tweens, independent of scroll.
 - Scenes are SVG components, one file per section, sharing one viewBox with
@@ -140,8 +150,9 @@ Motion:
   (background, midground, foreground).
 - Animate only transforms and opacity. Use SVG glow filters sparingly (prefer pre-blurred glow shapes).
   Target 60fps on a mid-range laptop and phone.
-- Respect prefers-reduced-motion with gsap.matchMedia: show static key frames instead, and skip
-  bursts, flashes and shakes.
+- Respect prefers-reduced-motion with gsap.matchMedia: show static key frames instead.
+- PERFORMANCE: no particle effects, confetti, shockwaves, camera shakes or full-screen flashes
+  anywhere in the story. They made the site laggy.
 - Adding or replacing a section = one scene file + one entry in the scene map.
 
 ## Pak's head and the guiding line: the core loop
@@ -243,7 +254,7 @@ Props must be as detailed as the characters (same cel-shaded flat-illustration s
 - The mockup on the secondary monitor in Section 3 (wireframe: navbar, hero block, button, cards)
   becomes the FINISHED PRODUCT: a polished, colorful, real-looking version of that same landing
   page (same layout, now with real colors, images, text lines and a styled button).
-- After the SHIP slam, BOTH developer monitors show the finished product prominently (the main
+- After the SHIP press, BOTH developer monitors show the finished product prominently (the main
   monitor large and centered), with a "SHIPPED" check badge on it. It should be the obvious focus
   of the moment.
 - In Section 5, when the zip lands on the client's screen, it opens into the EXACT SAME finished
@@ -309,9 +320,42 @@ Neon city
 - Interactive moods (dizzy on rate limit, sleeping on idle, waving on external links, etc.) are NOT
   part of this pass. They can be layered onto the story Pak later.
 
+## Section mapping
+Each scene is tied to one content section, in page order:
+
+| Scene                   | Content section          |
+| ----------------------- | ------------------------ |
+| Section 0: The idea     | Home (hero)              |
+| Section 1: Received     | About                    |
+| Section 2: Development  | Skills                   |
+| Section 3: The update   | Projects ("My work")     |
+| Section 4: Ship it      | Experience               |
+| Section 5: Delivered    | Contact (holds through the footer) |
+
+If the Approach section is turned on later, it shares the scene of the section before it.
+Confirm this mapping against the real nav in plan mode.
+
+## Neon signs (mandatory, one per scene)
+Every scene has its own clearly visible NEON SIGN that reflects what is happening, placed in the
+scene's focal area (never under the content), in the white-hot neon style:
+
+| Scene      | Sign                                   |
+| ---------- | -------------------------------------- |
+| Section 0  | "IDEA" with a small light-bulb icon    |
+| Section 1  | "REQUEST RECEIVED" with a signal icon  |
+| Section 2  | "BUILDING..." with a code icon `</>`   |
+| Section 3  | "ON AIR" (like a studio recording light) |
+| Section 4  | "SHIP IT"                              |
+| Section 5  | "DELIVERED" with a check mark          |
+
+- Signs are mounted on the scene's wall with small brackets and a visible cable.
+- A sign turns on when its scene starts (a quick, realistic neon power-on: one or two blinks, then
+  steady) and stays steady while the scene plays. At most one letter may flicker occasionally.
+- Signs stay in English in both languages (they are part of the illustration).
+
 ## Scene map
 
-### Section 0: "The idea" (intro + progress 0.00 to 0.12)
+### Section 0: "The idea" (intro + Home)
 A. On load (time-based, ~3s, skippable by scrolling):
 - Black screen, a bulb flickers off/on then lights up gradually; amber glow blooms outward.
 - Camera zooms out: the bulb is floating above the CLIENT's head.
@@ -329,7 +373,7 @@ B. On scroll:
   satellite (see "Travelling objects"). The satellite powers up when it arrives.
 - Ends with the shock reaching the satellite and the head travelling on the line.
 
-### Section 1: "Received" (0.12 to 0.28)
+### Section 1: "Received" (About)
 - A server room: one server with 4 ports whose LEDs blink green.
 - The signal leaves the satellite's dish and travels along a smooth curved arc to the server, with
   radio-wave rings (see "Travelling objects"); the ports flash on arrival.
@@ -340,7 +384,7 @@ B. On scroll:
   the typing hand pauses and lifts slightly off the keys (a small surprised pause), then resumes typing.
 - Continuing to scroll: the head accelerates off along the line.
 
-### Section 2: "Development" (0.28 to 0.44)
+### Section 2: "Development" (Skills)
 - A desk with a main monitor and a slightly smaller secondary monitor, a big white glass-panel PC
   tower on the desk, and an RGB gaming keyboard and mouse (see "Props and equipment detail").
 - A headless body in a black t-shirt and black shorts (black on black) sits at the desk.
@@ -349,7 +393,7 @@ B. On scroll:
   the head, scratching with a slow, small back-and-forth of the fingers (the elbow stays still).
 - Continuing to scroll: the head accelerates off along the line.
 
-### Section 3: "The update" (0.44 to 0.62)
+### Section 3: "The update" (Projects)
 - A room identical to Section 2 (reuse its scene: desk, main and secondary monitors, PC, RGB keyboard).
   This is "me".
 - Meeting gear: the developer wears a headset, and a separate microphone stands on the desk in front
@@ -366,42 +410,38 @@ B. On scroll:
   toward the mockup monitor (a small explaining gesture), then returns to rest.
 - Continuing to scroll: only MY head accelerates off along the line.
 
-### Section 4: "Ship it" (0.62 to 0.80)
+### Section 4: "Ship it" (Experience)
 - My head arrives along the line and lands on the developer body at the desk, finishing the request.
   The developer is back in black on black (black t-shirt and black shorts).
 - A big button on the desk: the button IS the word "SHIP" in red (no separate button shape).
   The letters have visible 3D depth (an extruded darker-red side), so a press visibly pushes them
   down into their own depth, not just a scale change.
-- The press is the emotional peak of the story: "YES, I finally finished". It must feel alive,
-  not static. Play it as beats:
-  1. Tension (scrubbed): the body leans forward a little, the pressing hand lifts a short distance
-     above the word (a natural reach, elbow bent, obeying the arm rules), fingers slightly tense with
-     a very faint tremble, the other forearm resting on the desk. Pak's face focused and determined.
-     The SHIP letters pulse like a heartbeat with a growing glow, tiny sparks crackle around them,
-     and the rest of the scene dims slightly, like a spotlight on the button.
-  2. Slam (a SHORT progress range, so one scroll input plays it as a fast, smooth burst):
-     the hand lifts a little (anticipation), then drives down with speed lines. On impact: a 1 to 2
-     frame white impact flash, the letters sink into their depth and squish hard (around scaleY 0.7,
-     scaleX 1.15) with a jelly ripple running from S to P, two shockwave rings on the desk, a burst of
-     confetti and sparks in red, white and gold, a short camera punch-in with a shake of the desk and
-     monitors, and both monitors switch to the FINISHED PRODUCT with a "SHIPPED" check badge
-     (see "The finished product"), the main monitor glowing as the focus of the moment.
-  3. Release: the letters spring back one by one with an elastic overshoot
-     and a playful little wave, then settle. A small puff pops from the top of the button and the zip
-     file launches out of it, gliding (swerve motion) toward Section 5.
+- The SHIP word glows with a steady red neon light before it is pressed.
+- The press is SIMPLE: NO effects at all. No flash, no confetti, no sparks, no shockwave rings or
+  circles, no speed lines, no shake, no camera punch-in, no heartbeat pulse, no jelly ripple.
+  Play it as beats:
+  1. Reach: the body leans forward a little, the pressing hand lifts a short distance above the word
+     (a natural reach, elbow bent, obeying the arm rules). Pak's face focused and determined.
+  2. Press: the hand presses down on the word. The letters SQUISH (sink into their depth, around
+     scaleY 0.8, scaleX 1.08) and the SHIP light DIMS (the glow fades to a low, soft level, like a
+     pressed button). That is the whole effect.
+  3. Release: the hand lifts off, the letters return to shape with a gentle ease (no bounce), and the
+     light stays dimmed. Both monitors switch to the FINISHED PRODUCT with a "SHIPPED" check badge
+     (see "The finished product"), and the zip file leaves from the button, gliding (swerve motion)
+     toward Section 5.
   4. Relief (scrubbed, the LAST beat of the scene, after the zip has launched): Pak's face changes
      to a relieved expression and he exhales (head dips slightly, then rises). Then, slowly and
      calmly, the body leans WAY back in the chair (torso tilts back, the chair tips slightly, legs
      stretch out) while both arms rise naturally (elbows out wide, obeying the arm rules) and the
      hands settle behind the BACK OF THE HEAD, fingers interlaced: the classic "finally relaxed"
      pose (NOT behind the back or the torso). The hands stay in contact with the back of the head as
-     it leans. The SHIP glow calms to a soft, steady light.
+     it leans.
 - The scene ENDS on this relaxed pose with the relief expression, held for a good stretch of scroll.
   Nothing else happens in Section 4 after it.
 - Only at the very end of the section does my head move on along the line. The body keeps the
   relaxed pose (hands stay where the back of the head was) as the head leaves.
 
-### Section 5: "Delivered" (0.80 to 1.00)
+### Section 5: "Delivered" (Contact)
 - The client at his computer: same client as Section 0 (headless body with tie, one monitor).
 - Pak's head arrives along the line and lands on the client body; the glasses appear.
 - The zip file glides in (swerve motion) and lands on the client's computer screen with a soft
@@ -416,10 +456,10 @@ B. On scroll:
 - The final frame holds at progress 1.0. The end.
 
 ## Verify before handing back
-- Run the site and capture screenshots of the intro mid-way and at progress
-  0.0, 0.06, 0.12, 0.20, 0.28, 0.36, 0.44, 0.53, 0.62, 0.71, 0.80, 0.90, 1.0.
-- Capture close-ups of the arms in every section and of each SHIP beat (including mid-slam and the
-  final relaxed pose). Check every arm: fixed bone lengths, elbows bending the right way, hands
+- Run the site and capture screenshots of the intro mid-way, then for every scene: its first frame
+  (as landed on from the nav), its middle, and mid-travel through the gap to the next scene.
+- Capture close-ups of the arms in every section and of each SHIP beat (reach, press with the dimmed
+  light, release, and the final relaxed pose). Check every arm: fixed bone lengths, elbows bending the right way, hands
   attached and in contact with what they touch, nothing passing through the body or the desk,
   right arm in front of the head, left arm behind it, and the thumbs up pointing straight up.
 - Capture a full-body close-up of every character to check clothing and body detail.
@@ -427,14 +467,18 @@ B. On scroll:
   both developer monitors, the PC's glass panel, the RGB keyboard, the headset and desk mic, and the
   finished product on the developer's main monitor and on the client's screen side by side
   (they must match).
-- Check pacing: no element crosses the screen in one or two wheel steps, and each section takes at
-  least about 2 viewport heights of scroll.
+- Check pacing: the travel between scenes starts and ends with the gap between content sections,
+  there is no pinning, and there is never a stretch of scroll where nothing happens.
+- Check navigation sync: click every nav link (in both directions, in English and Arabic) and
+  confirm the scene behind is at its first frame each time, with no fast-forward through other scenes.
+- Check performance: no particles or shakes, and a steady 60fps through the SHIP scene.
+- Check the neon signs: each scene's sign is fully visible in the focal area and matches the scene.
 - Scrub the ?debug overlay slider forward and backward through every section transition, with
   ScrollTrigger markers on, and confirm:
   - the head is always on the guiding line, stops exactly at each neck point, and is never in two
     places (except the meeting head in Section 3);
   - the line and all flights are smooth (no sharp corners), wide, and never leave the viewport margins;
-  - the swerving objects and all bursts replay identically in both scroll directions;
+  - the swerving objects replay identically in both scroll directions;
   - one normal mouse-wheel step and one trackpad swipe each play a smooth run of frames, with no
     jumps, no sped-up motion and no noticeable delay;
   - sections alternate black/grey (dark) and sugar white/darker grey (light) with soft boundaries;

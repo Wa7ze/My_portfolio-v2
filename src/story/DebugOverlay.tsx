@@ -12,9 +12,9 @@ import { useStoryProgress } from './useStoryProgress';
 /**
  * Story debug overlay (only with `?debug` in the URL; lazy-loaded). Shows live progress, the
  * registered scenes and their ranges, and a slider:
- *  - default: the slider drives page scroll, which scrubs the master timeline through ScrollTrigger;
- *  - "detach": ScrollTrigger is disabled and the slider scrubs `timeline.progress()` directly.
- * ScrollTrigger markers are enabled on the master trigger when debug is on.
+ *  - default: the slider drives page scroll (through the section map), which scrubs the timeline;
+ *  - "detach": the story is detached from scroll and the slider sets `timeline.progress()` directly.
+ * ScrollTrigger markers show each scene group's start (its landing) and end when debug is on.
  * Tuning (STORY.md "SMOOTHED SCRUB"): live sliders for STORY_SCRUB_SMOOTHING and the Lenis lerp,
  * persisted in localStorage (debug only) so a tuned feel survives reloads; "reset" restores defaults.
  */
@@ -55,8 +55,7 @@ export default function DebugOverlay() {
 
   useEffect(() => {
     if (!story) return;
-    if (detached) story.trigger.disable(false);
-    else story.trigger.enable();
+    story.detach(detached);
   }, [detached, story]);
 
   useEffect(() => {
@@ -80,8 +79,7 @@ export default function DebugOverlay() {
     if (!story) return;
     if (detached) story.timeline.progress(value);
     else {
-      const max = document.documentElement.scrollHeight - window.innerHeight;
-      jumpToY(value * max);
+      jumpToY(story.scrollFor(value));
     }
   }
 

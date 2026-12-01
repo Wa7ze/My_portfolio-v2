@@ -37,7 +37,8 @@ function expectedStrings(locale) {
   const push = (label, value) => out.push([label, value]);
   for (const s of navSections) push(`nav.${s.navKey}`, t.nav[s.navKey]);
   for (const key of Object.keys(t)) {
-    if (['nav', 'openMenu', 'closeMenu', 'language'].includes(key)) continue; // aria-only, checked separately
+    // aria-only, checked separately
+    if (['nav', 'openMenu', 'closeMenu', 'language', 'themeToLight', 'themeToDark'].includes(key)) continue;
     push(`ui.${key}`, t[key]);
   }
   push('summary', profile.summary[locale]);
@@ -99,8 +100,14 @@ async function freshPage(url = BASE, opts = {}) {
   const page = await ctx.newPage();
   if (opts.clock) await page.clock.install();
   await page.goto(url, { waitUntil: 'networkidle' });
-  if (!opts.clock)
+  if (!opts.clock) {
     await page.waitForFunction(() => !document.getElementById('boot'), null, { timeout: 8000 });
+    // The on-load intro (~3 s, scroll locked) plays before the page is interactive.
+    await page.waitForFunction(() => document.documentElement.dataset.intro !== 'playing', null, {
+      timeout: 8000,
+    });
+    await page.waitForTimeout(700);
+  }
   return page;
 }
 const scrollBottom = (page) =>
@@ -145,6 +152,11 @@ for (const locale of ['en', 'ar']) {
     `text-${locale}`,
     'aria: language group',
     (await page.getByRole('group', { name: t.language }).count()) > 0,
+  );
+  check(
+    `text-${locale}`,
+    'aria: theme toggle (dark by default: offers the light theme)',
+    (await page.getByRole('button', { name: t.themeToLight }).count()) > 0,
   );
   if (locale === 'en') {
     // Hidden Approach must not render anywhere.
@@ -440,7 +452,8 @@ for (const locale of ['en', 'ar']) {
 // Hash deep link, 404, debug overlay, story stage
 {
   const page = await freshPage(`${BASE}#experience`);
-  await page.waitForTimeout(400);
+  // After the intro the page scrolls there (STORY.md: the scene starts at its first frame).
+  await page.waitForTimeout(1800);
   const top = await page.evaluate(() => document.getElementById('experience').getBoundingClientRect().top);
   check('routing', 'load with #experience jumps there', Math.abs(top) < 40, `top=${top}`);
 

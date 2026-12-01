@@ -1,3 +1,4 @@
+import { gsap } from '../../lib/gsap';
 import { armSet, armTo } from '../lib/armSolver';
 import { handInit, idleOf, setPose } from '../parts/rig';
 import {
@@ -13,6 +14,7 @@ import {
   EditorScreen,
   registerArms,
   DEV_DESK,
+  DEV_MAIN_SCREEN,
   TerminalScreen,
   typing,
   DevRoomNear,
@@ -30,9 +32,14 @@ import type { StoryScene } from './types';
 const ID = 's2';
 const RIG_ID = `${ID}-dev`;
 const DOCKED: readonly [number, number] = [0.318, 0.396];
+/** Editor lines written and terminal rows printed during the scene; the caret's line step. */
+const WRITTEN = [6, 7, 8, 9, 10] as const;
+const PRINTED = [4, 5, 6] as const;
+const CARET_STEP = (DEV_MAIN_SCREEN.h - 28) / 11;
 
 export const s2Development: StoryScene = {
   id: ID,
+  sections: ['skills'],
   range: [0.28, 0.44],
   tone: 0,
   neon: 'violet',
@@ -40,15 +47,29 @@ export const s2Development: StoryScene = {
   dock: DEV_DOCK,
   head: { arrive: 0.3, depart: 0.398 },
   layers: {
-    Bg: () => <DevRoomBg neon="violet" sign={{ id: `${ID}-sign`, shape: 'code', neon: 'violet' }} />,
+    Bg: () => (
+      <DevRoomBg
+        neon="violet"
+        sign={{
+          id: `${ID}-sign`,
+          lines: ['BUILDING...'],
+          icon: 'code',
+          neon: 'violet',
+          x: 1090,
+          y: 360,
+          scale: 0.8,
+          flicker: { line: 0, index: 3, seed: 29 },
+        }}
+      />
+    ),
     Mid: () => (
       <DevRoomMid
         prefix={ID}
         neon="violet"
         deskStrip="cyan"
         pose={DEV_BODY}
-        main={<EditorScreen caretId={`${ID}-caret`} />}
-        side={<TerminalScreen cursorId={`${ID}-cursor`} />}
+        main={<EditorScreen caretId={`${ID}-caret`} lineId={`${ID}-code`} />}
+        side={<TerminalScreen cursorId={`${ID}-cursor`} rowId={`${ID}-out`} />}
         mainLight="cyan"
       />
     ),
@@ -60,6 +81,12 @@ export const s2Development: StoryScene = {
     registerArms(RIG_ID, DEV_HIP, devTargets(), { N: 'thigh', F: 'thigh' }, DEV_DESK);
     handInit(RIG_ID, 'N', 'rest');
     handInit(RIG_ID, 'F', 'rest');
+    if (!reduced) {
+      WRITTEN.forEach((line) => gsap.set(`#${ID}-code-${line}`, { scaleX: 0, transformOrigin: '0% 50%' }));
+      PRINTED.forEach((row) => gsap.set(`#${ID}-out-${row}`, { opacity: 0 }));
+      // The caret waits at the start of the first line to be written.
+      gsap.set(`#${ID}-caret`, { y: -CARET_STEP });
+    }
     if (reduced) {
       armSet(tl, RIG_ID, 'N', 'keys', range[0]);
       armSet(tl, RIG_ID, 'F', 'head', range[0]);
@@ -71,6 +98,17 @@ export const s2Development: StoryScene = {
     // side of the head: it is BEHIND the head, only the fingers peek out past the back of the skull.
     armTo(tl, RIG_ID, 'N', 'keys', 0.302, 0.014, { lift: 10 });
     armTo(tl, RIG_ID, 'F', 'head', 0.305, 0.018);
+    // While the Skills section is read, the code gets written: the last lines of the editor type out
+    // one by one (the caret follows) and the terminal prints its last rows (scrubbed, so the stretch
+    // between the gestures is never still).
+    WRITTEN.forEach((line, k) => {
+      const at = 0.312 + k * 0.016;
+      tl.to(`#${ID}-code-${line}`, { scaleX: 1, duration: 0.012, ease: 'sine.inOut' }, at);
+      tl.to(`#${ID}-caret`, { y: k * CARET_STEP, duration: 0.002, ease: 'sine.inOut' }, at + 0.012);
+    });
+    PRINTED.forEach((row, k) =>
+      tl.to(`#${ID}-out-${row}`, { opacity: 1, duration: 0.004, ease: 'sine.out' }, 0.33 + k * 0.022),
+    );
     // The head leaves (0.398) → both hands back to the thighs.
     armTo(tl, RIG_ID, 'F', 'thigh', 0.401, 0.018);
     armTo(tl, RIG_ID, 'N', 'thigh', 0.404, 0.016, { lift: 8 });

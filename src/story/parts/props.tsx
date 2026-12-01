@@ -371,14 +371,23 @@ export function Plant({ x, scale = 1 }: { x: number; scale?: number }) {
 
 /** Floor of a storey + the slab down to the next one + this storey's ceiling strip. Wide enough
  *  to fill the frame at any zoom. */
-export function Storey({ children, ceiling }: { children?: ReactNode; ceiling?: Neon }) {
+export function Storey({
+  children,
+  ceiling,
+  ceilingFlicker,
+}: {
+  children?: ReactNode;
+  ceiling?: Neon;
+  /** Seed: this ceiling strip is one of the few background lights that flicker. */
+  ceilingFlicker?: number;
+}) {
   const x = -1400;
   const w = 4700;
   return (
     <g>
       <rect x={x} y={0} width={w} height={14} className="fill-env-ceiling" />
       {/* Neon strip along the ceiling edge (STORY.md "Neon city": glowing strips along edges). */}
-      {ceiling && <NeonStrip x1={x} x2={x + w} y={20} neon={ceiling} width={2.6} />}
+      {ceiling && <NeonStrip x1={x} x2={x + w} y={20} neon={ceiling} width={2.6} flicker={ceilingFlicker} />}
       <rect x={x} y={FLOOR_Y} width={w} height={40} fill="url(#story-floor)" />
       <rect x={x} y={FLOOR_Y - 1} width={w} height={2} className="fill-halo-cyan" fillOpacity={0.14} />
       <rect x={x} y={FLOOR_Y + 40} width={w} height={H - FLOOR_Y - 40} className="fill-env-slab" />
