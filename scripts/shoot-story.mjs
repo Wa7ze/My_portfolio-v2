@@ -107,6 +107,11 @@ const DESKS = { s0: [830, 1330], s5: [830, 1330], s2: [790, 1345], s3: [790, 134
 /** THEME=light shoots the light theme (pass 7). */
 const THEME = process.env.THEME === 'light' ? 'light' : 'dark';
 const url = (extra = '') => `${base}?debug${extra}`;
+/**
+ * Geometry checks measure every scene's elements: `&bake` keeps all scenes rendered and all art live
+ * SVG (no render window, no baked images; the baked images are checked against live SVG separately).
+ */
+const CHECK_PARAMS = only === 'checks' ? '&bake' : '';
 
 await mkdir(outDir, { recursive: true });
 const browser = await chromium.launch({ executablePath: CHROME });
@@ -132,7 +137,7 @@ async function open(
       localStorage.removeItem('story.lerp');
     });
   }
-  await page.goto(url(), { waitUntil: 'networkidle' });
+  await page.goto(url(CHECK_PARAMS), { waitUntil: 'networkidle' });
   await page.waitForFunction(() => !document.getElementById('boot'), null, { timeout: 15_000 });
   await page.waitForFunction(() => Boolean(window.__story), null, { timeout: 15_000 });
   await page.waitForTimeout(reducedMotion === 'reduce' ? 300 : 3800); // let the intro finish
@@ -778,7 +783,9 @@ if (only === 'all' || only === 'checks') {
           timeline.progress(p);
           let best = null;
           document.querySelectorAll('[id$="-layer-bg"]').forEach((el) => {
-            const o = Number(el.getAttribute('opacity') ?? 1);
+            // The tone cross-fade is the bg band's CSS opacity (one composited band per scene).
+            const band = el.closest('[data-band]');
+            const o = Number(band?.style.opacity || el.getAttribute('opacity') || 1);
             if (!best || o > best.o) best = { id: el.id, o, el };
           });
           const wash = best.el.querySelector('[data-tone-wash] rect');

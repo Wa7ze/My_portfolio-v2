@@ -71,7 +71,7 @@ export function NavBar() {
       aria-label={light ? t.themeToDark : t.themeToLight}
       title={light ? t.themeToDark : t.themeToLight}
       onClick={() => setTheme(light ? 'dark' : 'light')}
-      className="grid size-11 shrink-0 place-items-center rounded-md border border-edge-strong text-xl text-neon transition-[box-shadow,border-color] hover:border-neon hover:shadow-glow-cyan"
+      className="grid size-11 shrink-0 place-items-center rounded-md border border-edge-strong text-xl text-neon transition-[border-color] hover:border-neon hover:shadow-glow-cyan"
     >
       {light ? <MoonIcon /> : <SunIcon />}
     </button>
@@ -128,8 +128,8 @@ export function NavBar() {
                       {s.navKey && t.nav[s.navKey]}
                       <span
                         aria-hidden="true"
-                        className={`absolute inset-x-0 -bottom-0.5 mx-auto h-0.5 rounded-pill bg-neon transition-[width] duration-150 ${
-                          isActive ? 'w-4' : 'w-0'
+                        className={`absolute inset-x-0 -bottom-0.5 mx-auto h-0.5 w-4 rounded-pill bg-neon transition-transform duration-150 ${
+                          isActive ? 'scale-x-100' : 'scale-x-0'
                         }`}
                       />
                     </a>

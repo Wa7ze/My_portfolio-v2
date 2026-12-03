@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { visibleSections } from '../content/sections';
 import type { SectionId } from '../content/types';
+import { currentScroll } from '../lib/smoothScroll';
 
 /**
  * Single shared scroll state (legacy lib/scroll/scroll_progress.dart): page progress, active
@@ -35,21 +36,37 @@ function emit(next: ScrollState) {
 
 export const latencyMs = (progress: number) => Math.round(12 + progress * 1368);
 
+/**
+ * Section document tops + the scroll range, cached: read only when the layout changes (resize, the
+ * ResizeObserver, a refresh), never per scroll frame, so scrolling forces no layout (perf budget).
+ */
+let layout: { max: number; vh: number; tops: [SectionId, number][] } | null = null;
+function readLayout() {
+  const y = window.scrollY;
+  layout = {
+    max: Math.max(0, document.documentElement.scrollHeight - window.innerHeight),
+    vh: window.innerHeight,
+    tops: visibleSections.flatMap((s) => {
+      const el = document.getElementById(s.id);
+      return el ? [[s.id, el.getBoundingClientRect().top + y] as [SectionId, number]] : [];
+    }),
+  };
+  return layout;
+}
+
 function measure() {
-  const scrollY = window.scrollY;
-  const max = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+  const scrollY = currentScroll();
+  const { max, vh, tops } = layout ?? readLayout();
   const progress = max > 0 ? Math.min(1, Math.max(0, scrollY / max)) : 0;
 
-  const threshold = scrollY + window.innerHeight * LOOKAHEAD;
+  const threshold = scrollY + vh * LOOKAHEAD;
   let active: SectionId = 'home';
   let revealed = state.revealed;
-  for (const s of visibleSections) {
-    const el = document.getElementById(s.id);
-    if (!el) continue;
-    const top = el.getBoundingClientRect().top;
+  for (const [id, docTop] of tops) {
+    const top = docTop - scrollY;
     // Reveal as soon as any of it is on screen (the next section peeks in at the bottom).
-    if (top < window.innerHeight && !revealed.has(s.id)) revealed = new Set([...revealed, s.id]);
-    if (top + scrollY <= threshold) active = s.id;
+    if (top < vh && !revealed.has(id)) revealed = new Set([...revealed, id]);
+    if (docTop <= threshold) active = id;
   }
 
   let { ended, roundTripMs } = state;
@@ -73,6 +90,10 @@ function measure() {
 
 let started = false;
 let frame = 0;
+function relayout() {
+  layout = null;
+  schedule();
+}
 function schedule() {
   if (frame) return;
   frame = requestAnimationFrame(() => {
@@ -86,13 +107,14 @@ export function startScrollStore(): void {
   if (started) return;
   started = true;
   window.addEventListener('scroll', schedule, { passive: true });
-  window.addEventListener('resize', schedule);
-  new ResizeObserver(schedule).observe(document.body);
+  window.addEventListener('resize', relayout);
+  new ResizeObserver(relayout).observe(document.body);
   schedule();
 }
 
 /** Force a section into the revealed set (used when jumping straight to a hash). */
 export function refreshScrollStore(): void {
+  readLayout();
   measure();
 }
 

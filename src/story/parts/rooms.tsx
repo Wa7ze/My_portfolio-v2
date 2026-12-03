@@ -172,6 +172,8 @@ export function breathe(rigId: string, period: number) {
     ease: 'sine.inOut',
     repeat: -1,
     yoyo: true,
+    // Tagged: the LOW quality tier keeps only the breathing (lib/quality.ts).
+    data: 'breathe',
   });
 }
 

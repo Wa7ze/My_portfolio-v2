@@ -7,6 +7,10 @@ import './styles/global.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
+import { startQuality } from './lib/quality';
+
+// Quality tier first (html[data-tier] drives the CSS before the first paint).
+startQuality();
 
 const root = document.getElementById('root');
 if (!root) throw new Error('#root missing');

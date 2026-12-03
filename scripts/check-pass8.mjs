@@ -59,13 +59,23 @@ const check = (name, ok, detail = '') => {
 
 async function open(
   viewport,
-  { theme = 'dark', locale = 'en', reducedMotion = 'no-preference', debug = true, hash = '' } = {},
+  {
+    theme = 'dark',
+    locale = 'en',
+    reducedMotion = 'no-preference',
+    debug = true,
+    hash = '',
+    // Geometry checks: every scene rendered, all art live SVG (`?bake`; baked images are pixel-
+    // checked against live SVG separately).
+    live = false,
+  } = {},
 ) {
   const ctx = await browser.newContext({ viewport, reducedMotion });
   const page = await ctx.newPage();
   page.on('pageerror', (e) => console.error('pageerror:', e.message));
   await page.addInitScript((t) => localStorage.setItem('theme', t), theme);
-  await page.goto(`${base}${debug ? '?debug' : ''}${hash}`, { waitUntil: 'networkidle' });
+  const params = [debug && 'debug', live && 'bake'].filter(Boolean).join('&');
+  await page.goto(`${base}${params ? `?${params}` : ''}${hash}`, { waitUntil: 'networkidle' });
   await page.waitForFunction(() => !document.getElementById('boot'), null, { timeout: 15_000 });
   await page.waitForTimeout(reducedMotion === 'reduce' ? 500 : 4200);
   if (locale === 'ar') {
@@ -380,7 +390,7 @@ if (run('signs')) {
     ['1280-en', { width: 1280, height: 800 }, 'en'],
     ['1280-ar', { width: 1280, height: 800 }, 'ar'],
   ]) {
-    const page = await open(viewport, { locale });
+    const page = await open(viewport, { locale, live: true });
     const groups = await page.evaluate(() => window.__story.knots().groups);
     const rows = [];
     for (const g of groups) {

@@ -1,10 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { gsap } from '../lib/gsap';
+import { fpsNow, getTierOverride, setTierOverride, TIERS, tierLog, useTier, type Tier } from '../lib/quality';
 import { getLenis, jumpToY } from '../lib/smoothScroll';
 import { debugTuning, LENIS_LERP, STORY_SCRUB_SMOOTHING, TUNING_KEYS } from './config';
 import { journeyDebug } from './journey';
 import { currentFrame, safeRange } from './layout';
 import { armDebug, ARM_LIMITS, solveArmsNow } from './lib/armSolver';
+import { bakeStats } from './lib/baked';
+import { activeScene } from './lib/sceneWindow';
 import { flightRegistry } from './lib/swervePath';
 import { scenes } from './scenes';
 import { useStoryProgress } from './useStoryProgress';
@@ -17,10 +20,18 @@ import { useStoryProgress } from './useStoryProgress';
  * ScrollTrigger markers show each scene group's start (its landing) and end when debug is on.
  * Tuning (STORY.md "SMOOTHED SCRUB"): live sliders for STORY_SCRUB_SMOOTHING and the Lenis lerp,
  * persisted in localStorage (debug only) so a tuned feel survives reloads; "reset" restores defaults.
+ * Performance (STORY.md "Performance budget"): live FPS, the quality tier (with an override:
+ * auto / high / medium / low, persisted for ?debug visits) and the baked-art count. The live readouts
+ * are written through refs (no React render per frame).
  */
 export default function DebugOverlay() {
   const story = useStoryProgress();
-  const [progress, setProgress] = useState(0);
+  const tier = useTier();
+  const [override, setOverride] = useState<Tier | null>(getTierOverride);
+  const [active, setActive] = useState(-1);
+  const progressRef = useRef<HTMLSpanElement>(null);
+  const sliderRef = useRef<HTMLInputElement>(null);
+  const fpsRef = useRef<HTMLSpanElement>(null);
   const [detached, setDetached] = useState(false);
   const [lerp, setLerp] = useState(() => debugTuning().lerp);
   const [storyOnly, setStoryOnly] = useState(() =>
@@ -47,10 +58,22 @@ export default function DebugOverlay() {
       arms: armDebug,
       solveArms: solveArmsNow,
       armLimits: ARM_LIMITS,
+      bake: bakeStats,
+      tierLog,
+      activeScene,
     };
-    const update = () => setProgress(story.timeline.progress());
-    gsap.ticker.add(update);
-    return () => gsap.ticker.remove(update);
+    // Readouts through refs, a few times a second: the overlay must not cost a render per frame.
+    const update = () => {
+      const p = story.timeline.progress();
+      if (progressRef.current) progressRef.current.textContent = p.toFixed(4);
+      if (sliderRef.current && document.activeElement !== sliderRef.current)
+        sliderRef.current.value = String(p);
+      if (fpsRef.current) fpsRef.current.textContent = fpsNow.value.toFixed(0);
+      setActive(activeScene());
+    };
+    update();
+    const id = window.setInterval(update, 120);
+    return () => window.clearInterval(id);
   }, [story]);
 
   useEffect(() => {
@@ -93,16 +116,48 @@ export default function DebugOverlay() {
     >
       <p className="label-mono text-warm">story debug</p>
       <p className="mt-2 tabular-nums">
-        progress <span className="text-neon">{progress.toFixed(4)}</span>
+        progress <span ref={progressRef} className="text-neon" data-debug="progress" />
+      </p>
+      <p className="tabular-nums">
+        fps <span ref={fpsRef} className="text-neon" data-debug="fps" /> · tier{' '}
+        <span className="text-neon" data-debug="tier">
+          {tier}
+        </span>
+        {override ? ' (forced)' : ' (auto)'}
+      </p>
+      <label className="mt-1 flex items-center gap-2">
+        quality
+        <select
+          value={override ?? 'auto'}
+          data-debug="tier-override"
+          onChange={(e) => {
+            const v = e.target.value === 'auto' ? null : (e.target.value as Tier);
+            setTierOverride(v);
+            setOverride(v);
+          }}
+          className="rounded-sm border border-edge-strong bg-base-0 px-1"
+        >
+          <option value="auto">auto</option>
+          {TIERS.map((t) => (
+            <option key={t} value={t}>
+              {t}
+            </option>
+          ))}
+        </select>
+      </label>
+      <p className="text-fg-3 tabular-nums">
+        baked {bakeStats().baked}/{bakeStats().total} runs
+        {bakeStats().stale > 0 && ` · ${bakeStats().stale} stale`}
       </p>
       <label className="mt-3 block">
         <span className="sr-only">Scrub master timeline</span>
         <input
+          ref={sliderRef}
           type="range"
           min={0}
           max={1}
           step={0.001}
-          value={progress}
+          defaultValue={0}
           onChange={(e) => onSlide(Number(e.target.value))}
           className="w-full accent-warm"
         />
@@ -155,10 +210,9 @@ export default function DebugOverlay() {
         scenes: {scenes.length === 0 ? 'none registered' : '[range] arrive / depart'}
       </p>
       <ul className="text-fg-2">
-        {scenes.map((s) => {
-          const active = progress >= s.range[0] && progress <= s.range[1];
+        {scenes.map((s, i) => {
           return (
-            <li key={s.id} className={active ? 'text-warm' : undefined}>
+            <li key={s.id} className={i === active ? 'text-warm' : undefined}>
               {s.id} [{s.range[0]}, {s.range[1]}]{s.head.arrive !== undefined && ` ↓${s.head.arrive}`}
               {s.head.depart !== undefined && ` ↑${s.head.depart}`}
             </li>

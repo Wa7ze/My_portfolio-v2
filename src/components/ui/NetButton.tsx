@@ -13,7 +13,7 @@ export const ok = (status = 200, label: string = wire.badges.ok): NetResult => (
 type Variant = 'primary' | 'ghost';
 
 const base =
-  'relative inline-flex min-h-12 items-center justify-center gap-2.5 rounded-md px-6 font-display text-body font-semibold transition-[background-color,border-color,box-shadow,transform] duration-200 ease-out-cubic active:scale-[0.98] disabled:cursor-progress';
+  'relative inline-flex min-h-12 items-center justify-center gap-2.5 rounded-md px-6 font-display text-body font-semibold transition-[background-color,border-color,transform] duration-200 ease-out-cubic active:scale-[0.98] disabled:cursor-progress';
 const variants: Record<Variant, string> = {
   primary: 'bg-warm text-on-neon shadow-glow-amber hover:bg-warm-soft',
   ghost: 'border border-edge-strong bg-base-1/50 text-fg hover:border-neon hover:text-neon',

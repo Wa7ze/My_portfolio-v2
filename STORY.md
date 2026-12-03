@@ -155,6 +155,47 @@ Motion:
   anywhere in the story. They made the site laggy.
 - Adding or replacing a section = one scene file + one entry in the scene map.
 
+## Performance budget (mandatory, applies to every change)
+The site must run smoothly on weak office PCs and mid-range phones, not just strong machines.
+Visual quality scales down automatically; smoothness never does.
+
+Targets
+- Steady 60fps while scrolling on a strong PC; at least a stable 50fps with Chrome DevTools CPU
+  throttling at 6x. No long tasks over 50ms during scroll. No layout shifts.
+
+Rendering rules
+- Only the ACTIVE scene and its direct neighbors are rendered. All other scenes are removed from
+  rendering (display: none or unmounted), and their idle loops are PAUSED, not just hidden.
+- No live blur filters on anything that moves or animates: no animated SVG feGaussianBlur, no CSS
+  filter: blur/drop-shadow on animated elements. Neon glows use pre-rendered glow sprites (WebP/PNG)
+  or radial gradients, and glow intensity is animated with opacity only.
+- Static scene artwork (walls, floors, furniture, neon sign housings, background details) is
+  pre-rendered to images at build time where possible. Only moving parts stay as live SVG.
+- Animate only transform and opacity. Never animate SVG path data, filters, layout properties or
+  box-shadow/text-shadow.
+- backdrop-filter (glass panels) is expensive over an animated background: use it only on the high
+  quality tier; lower tiers use a solid semi-transparent panel that looks the same.
+- The film grain is one static tiled image, never animated.
+- Text neon effects use at most 2 static shadow layers.
+- Use will-change only on elements that are actually moving, and remove it afterwards.
+
+Adaptive quality tiers
+- Three tiers: HIGH, MEDIUM, LOW. Pick the starting tier from device hints (hardwareConcurrency,
+  deviceMemory, screen size, reduced motion), then measure the real frame rate during the first
+  seconds and while scrolling: if it stays under about 50fps for 2 seconds, drop one tier
+  automatically (never bounce back up during the same visit).
+- HIGH: full detail. MEDIUM: fewer idle loops (fans, RGB wave and flicker run at a lower update
+  rate), simplified glows, no backdrop-filter. LOW: idle loops off except breathing, no flicker,
+  minimal glow sprites, no grain, lower canvas resolution for the cursor trail, smooth-scroll
+  smoothing reduced.
+- The story itself (characters, travel, timing, nav sync) is identical on every tier. Only
+  decoration scales down.
+- The ?debug overlay shows the live FPS and current tier, and lets me force a tier.
+
+Loading
+- The story code and scene assets are code-split and lazy-loaded so the content appears fast;
+  preload only the current and next scene.
+
 ## Pak's head and the guiding line: the core loop
 - The guiding line: one continuous SVG `<path id="guide-line">` spanning the whole story, and it
   passes EXACTLY THROUGH the neck point of every body (the spot where the head sits).
@@ -471,7 +512,10 @@ B. On scroll:
   there is no pinning, and there is never a stretch of scroll where nothing happens.
 - Check navigation sync: click every nav link (in both directions, in English and Arabic) and
   confirm the scene behind is at its first frame each time, with no fast-forward through other scenes.
-- Check performance: no particles or shakes, and a steady 60fps through the SHIP scene.
+- Check performance: no particles or shakes. Record Chrome DevTools Performance traces of a full
+  scroll from top to bottom at no throttling, 4x and 6x CPU throttling, and report the FPS, long tasks
+  and the most expensive paint/composite work for each scene. Meet the "Performance budget" targets.
+  Confirm the automatic tier drop works and that every tier tells the same story.
 - Check the neon signs: each scene's sign is fully visible in the focal area and matches the scene.
 - Scrub the ?debug overlay slider forward and backward through every section transition, with
   ScrollTrigger markers on, and confirm:

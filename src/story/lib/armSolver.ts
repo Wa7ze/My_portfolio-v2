@@ -65,6 +65,14 @@ interface Arm {
   state: ArmState;
   desk?: DeskSlab;
   els: { s: Element | null; u: Element | null; l: Element | null; h: Element | null; fold: Element | null };
+  /** The body groups the pose depends on (cached: no selector lookups per frame). */
+  body: { root: Element | null; torso: Element | null; breath: Element | null };
+  /** Cached setters for the joint rotations (no tween per write). */
+  set: { u?: (v: number) => void; l?: (v: number) => void; h?: (v: number) => void };
+  /** The scene the arm belongs to (skipped while that scene is outside the render window). */
+  scene: string | null;
+  /** Inputs of the last solve: an arm is only re-solved (and re-written) when they change. */
+  last: string;
   debug: { target: HandTarget; wrist: Pt; flex: number; shoulder: number; wrist_: number; contact: boolean };
 }
 
@@ -90,6 +98,14 @@ export function registerArm(
     state,
     desk,
     els: { s: q('s'), u: q('u'), l: q('l'), h: q('h'), fold: q('fold') },
+    body: {
+      root: document.getElementById(`${rig}-root`),
+      torso: document.getElementById(`${rig}-torso`),
+      breath: document.getElementById(`${rig}-breath`),
+    },
+    set: {},
+    scene: q('s')?.closest('[data-scene]')?.getAttribute('data-scene') ?? null,
+    last: '',
     debug: {
       target: { x: 0, y: 0, a: 0 },
       wrist: { x: 0, y: 0 },
@@ -99,14 +115,21 @@ export function registerArm(
       contact: false,
     },
   };
-  for (const el of [arm.els.u, arm.els.l, arm.els.h]) if (el) gsap.set(el, { svgOrigin: '0 0' });
+  for (const k of ['u', 'l', 'h'] as const) {
+    const el = arm.els[k];
+    if (!el) continue;
+    gsap.set(el, { svgOrigin: '0 0' });
+    arm.set[k] = gsap.quickSetter(el, 'rotation') as (v: number) => void;
+  }
   arms.set(keyOf(rig, side), arm);
+  knees.set(rig, kneesOf(rig));
   solveArm(arm);
   return state;
 }
 
 export function clearArms() {
   arms.clear();
+  knees.clear();
   lastKey.clear();
 }
 
@@ -222,11 +245,18 @@ function handPath(A: Pt, B: Pt, t: number, lift: number, desk?: DeskSlab): Pt {
   };
 }
 
-function solveArm(arm: Arm) {
-  const { rig, side, hip, targets, state, els } = arm;
-  const root = Number(gsap.getProperty(`#${rig}-root`, 'rotation')) || 0;
-  const lean = Number(gsap.getProperty(`#${rig}-torso`, 'rotation')) || 0;
-  const breath = Number(gsap.getProperty(`#${rig}-breath`, 'scaleY')) || 1;
+const num = (el: Element | null, prop: string, d: number) =>
+  el ? Number(gsap.getProperty(el, prop)) || d : d;
+
+function solveArm(arm: Arm, force = false) {
+  const { side, hip, targets, state, els } = arm;
+  const root = num(arm.body.root, 'rotation', 0);
+  const lean = num(arm.body.torso, 'rotation', 0);
+  const breath = num(arm.body.breath, 'scaleY', 1);
+  // Dirty check (perf budget): nothing moved → the arm is already placed.
+  const inputs = `${state.from}|${state.to}|${state.t.toFixed(5)}|${state.lift}|${root.toFixed(3)}|${lean.toFixed(3)}|${breath.toFixed(5)}`;
+  if (!force && inputs === arm.last) return;
+  arm.last = inputs;
   const frame = root + lean;
   const body: BodyNow = { hip, root, lean };
   const base = side === 'N' ? RIG.shoulderN : RIG.shoulderF;
@@ -249,9 +279,9 @@ function solveArm(arm: Arm) {
   const wrist = clamp(norm(tgt.a - frame - f), ARM_LIMITS.wrist[0], ARM_LIMITS.wrist[1]);
 
   els.s?.setAttribute('transform', `translate(${sLocal.x.toFixed(2)} ${sLocal.y.toFixed(2)})`);
-  if (els.u) gsap.set(els.u, { rotation: u - 90 });
-  if (els.l) gsap.set(els.l, { rotation: f - u });
-  if (els.h) gsap.set(els.h, { rotation: wrist });
+  arm.set.u?.(u - 90);
+  arm.set.l?.(f - u);
+  arm.set.h?.(wrist);
   // Sleeve / skin creases at the elbow deepen with the bend (clothes follow the joints).
   els.fold?.setAttribute('opacity', foldOpacity(flex, 30, 120));
 
@@ -275,31 +305,55 @@ function foldOpacity(bend: number, from: number, to: number): string {
   return clamp((Math.abs(bend) - from) / (to - from), 0, 1).toFixed(3);
 }
 
+interface Knee {
+  fold: Element;
+  leg: Element | null;
+  last: string;
+}
+/** Knee creases per rig (cached elements). */
+const knees = new Map<string, { scene: string | null; list: Knee[] }>();
+function kneesOf(rig: string) {
+  const list = (['N', 'F'] as const).flatMap((side) => {
+    const fold = document.getElementById(`${rig}-leg${side}-fold`);
+    return fold ? [{ fold, leg: document.getElementById(`${rig}-leg${side}-l`), last: '' }] : [];
+  });
+  const any = list[0]?.fold ?? document.getElementById(`${rig}-root`);
+  return { scene: any?.closest('[data-scene]')?.getAttribute('data-scene') ?? null, list };
+}
+
 /** Knee creases of every registered rig follow the (scrubbed) knee bend. */
-function solveKneeFolds() {
-  const rigs = new Set([...arms.values()].map((a) => a.rig));
-  for (const rig of rigs) {
-    for (const side of ['N', 'F'] as const) {
-      const fold = document.getElementById(`${rig}-leg${side}-fold`);
-      if (!fold) continue;
-      const knee = Number(gsap.getProperty(`#${rig}-leg${side}-l`, 'rotation')) || 0;
-      fold.setAttribute('opacity', foldOpacity(knee, 25, 95));
+function solveKneeFolds(force: boolean) {
+  for (const { scene, list } of knees.values()) {
+    if (!force && !isLive(scene)) continue;
+    for (const k of list) {
+      const v = foldOpacity(num(k.leg, 'rotation', 0), 25, 95);
+      if (v === k.last) continue;
+      k.last = v;
+      k.fold.setAttribute('opacity', v);
     }
   }
 }
 
-const solveAll = () => {
-  arms.forEach(solveArm);
-  solveKneeFolds();
+/** Which scenes are rendered (lib/sceneWindow.ts); arms of hidden scenes are not solved. */
+let isLive: (scene: string | null) => boolean = () => true;
+export function setArmFilter(fn: ((scene: string | null) => boolean) | null) {
+  isLive = fn ?? (() => true);
+}
+
+const solveAll = (force = false) => {
+  arms.forEach((a) => {
+    if (force || isLive(a.scene)) solveArm(a, force);
+  });
+  solveKneeFolds(force);
 };
 
 /** Solves every arm now (the checks scrub the detached timeline and need the pose immediately). */
-export const solveArmsNow = solveAll;
+export const solveArmsNow = () => solveAll(true);
 
 /** Starts the per-frame solver; returns a stop function. */
 export function startArmSolver(): () => void {
-  const tick = solveAll;
-  tick();
+  const tick = () => solveAll();
+  solveAll(true);
   gsap.ticker.add(tick);
   return () => gsap.ticker.remove(tick);
 }

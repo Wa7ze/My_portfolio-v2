@@ -496,10 +496,14 @@ for (const locale of ['en', 'ar']) {
     '?debug shows ScrollTrigger markers',
     (await dbg.locator('.gsap-marker-start, .gsap-marker-scroller-start').count()) > 0,
   );
+  // The story is a lazy chunk: wait for its intro to finish before scrolling.
+  await dbg.waitForFunction(
+    () => !document.getElementById('boot') && document.documentElement.dataset.intro !== 'playing',
+  );
   await dbg.evaluate(() =>
     window.scrollTo({ top: (document.documentElement.scrollHeight - innerHeight) / 2, behavior: 'instant' }),
   );
-  await dbg.waitForTimeout(600);
+  await dbg.waitForTimeout(1500);
   const midY = await dbg.evaluate(() => scrollY);
   const prog = Number((await dbg.locator('text=progress').locator('span').textContent()) ?? 0);
   check(

@@ -1,12 +1,18 @@
 import { createContext, useContext, useLayoutEffect, useState, type ReactNode } from 'react';
 import { gsap, ScrollTrigger } from '../lib/gsap';
+import { currentScroll } from '../lib/smoothScroll';
 import { debugTuning, SIGN_POWER_ON, STORY_MIN_OWN } from './config';
 import { signalIntroDone } from '../lib/introSignal';
+import { markStoryReady } from '../lib/storyReady';
 import { afterBoot, createIntro, shouldPlayIntro } from './intro';
 import { buildJourney, journeyIdle } from './journey';
 import { attachFrame, computeFrame, safeRange } from './layout';
-import { clearArms, startArmSolver } from './lib/armSolver';
+import { getTier, IDLE_INTERVAL } from '../lib/quality';
+import { clearArms, setArmFilter, startArmSolver } from './lib/armSolver';
+import { startBake } from './lib/baked';
 import { startIdle } from './lib/idle';
+import { startIdleClock } from './lib/idleClock';
+import { initSceneWindow, isSceneLive, releaseSceneWindow } from './lib/sceneWindow';
 import { getKnots, rebuildKnots, scrollFor, setNavJump, setScrollGroups, storyTimeAt } from './lib/scrollMap';
 import { neonIdles, signPowerOn } from './parts/neon';
 import { scenes } from './scenes';
@@ -40,12 +46,49 @@ export function currentStoryProgress(): number {
   return liveTimeline?.progress() ?? 0;
 }
 
+/** Fewest frames a nav cross-fade shows each way on the lower tiers (a slow frame rate would turn a
+ * time-based 0.14 s fade into one hard blink). */
+const FADE_MIN_FRAMES = 4;
+let fadeTick: (() => void) | null = null;
+
+/**
+ * Fades the stage to `to`. HIGH: a plain time-based tween. MEDIUM / LOW: advanced by whichever is
+ * slower, time or frames, so the fade always shows at least FADE_MIN_FRAMES frames.
+ */
+function fadeStage(stage: HTMLElement, to: number, duration: number, onDone?: () => void) {
+  gsap.killTweensOf(stage, 'opacity');
+  if (fadeTick) gsap.ticker.remove(fadeTick);
+  fadeTick = null;
+  if (getTier() === 'high') {
+    gsap.to(stage, { opacity: to, duration, ease: to ? 'power1.in' : 'power1.out', onComplete: onDone });
+    return;
+  }
+  const from = Number(gsap.getProperty(stage, 'opacity'));
+  const t0 = gsap.ticker.time;
+  let frames = 0;
+  const tick = () => {
+    frames += 1;
+    const p = Math.min(1, (gsap.ticker.time - t0) / duration, frames / FADE_MIN_FRAMES);
+    gsap.set(stage, { opacity: from + (to - from) * p });
+    if (p < 1) return;
+    gsap.ticker.remove(tick);
+    if (fadeTick === tick) fadeTick = null;
+    onDone?.();
+  };
+  fadeTick = tick;
+  gsap.ticker.add(tick);
+}
+
 export const isDebug = () => new URLSearchParams(window.location.search).has('debug');
 
-/** Key of the viewport-dependent geometry (the line and flights are rebuilt when it changes). */
-function geometryKey(): string {
-  const s = safeRange();
-  return `${Math.round(s.min)}:${Math.round(s.max)}`;
+/**
+ * Whether the viewport-dependent geometry (line, flights) moved enough to rebuild the story. Shifts
+ * of a few local units (a mobile URL bar showing / hiding) keep the current build: the line stays
+ * well inside the 4% margins, and a rebuild is the most expensive thing the story does.
+ */
+const REBUILD_TOLERANCE = 12;
+function geometryChanged(a: { min: number; max: number }, b: { min: number; max: number }): boolean {
+  return Math.abs(a.min - b.min) > REBUILD_TOLERANCE || Math.abs(a.max - b.max) > REBUILD_TOLERANCE;
 }
 
 /**
@@ -87,6 +130,7 @@ export function StoryProvider({ children }: { children: ReactNode }) {
           const frame = computeFrame(window.innerWidth, window.innerHeight, false);
           // Flight swerves: up to ~40% of the viewport width (in local units).
           const flightAmp = (0.4 * window.innerWidth) / frame.pxPerUnit;
+          initSceneWindow(scenes.map((s) => s.id));
           const journey = buildJourney(timeline, scenes, reduced, safe);
           scenes.forEach((scene, i) =>
             scene.build(timeline, scene.range, {
@@ -128,7 +172,7 @@ export function StoryProvider({ children }: { children: ReactNode }) {
           /** Eases the timeline toward the story time at the current scroll (or sets it at once). */
           const drive = (instant = false) => {
             if (frozen || detached) return;
-            const target = storyTimeAt(window.scrollY);
+            const target = storyTimeAt(currentScroll());
             if (instant || scrub <= 0) {
               scrubTween?.kill();
               scrubTween = null;
@@ -202,15 +246,9 @@ export function StoryProvider({ children }: { children: ReactNode }) {
             if (reduced || !stage) timeline.progress(time);
             else {
               // A soft cross-fade: out on the current frame, the target frame set while hidden, in.
-              gsap.to(stage, {
-                opacity: 0,
-                duration: 0.14,
-                ease: 'power1.out',
-                overwrite: true,
-                onComplete: () => {
-                  if (!released) timeline.progress(time);
-                  gsap.to(stage, { opacity: 1, duration: 0.22, ease: 'power1.in' });
-                },
+              fadeStage(stage, 0, 0.14, () => {
+                if (!released) timeline.progress(time);
+                fadeStage(stage, 1, 0.22);
               });
             }
             inputs.forEach((ev) => window.addEventListener(ev, interrupt, { passive: true }));
@@ -218,17 +256,42 @@ export function StoryProvider({ children }: { children: ReactNode }) {
             scroll(() => release(true));
           });
 
-          // Arms: placed every frame from the scrubbed hand targets (2-bone IK, joint limits).
+          // Static art → pre-rendered images (lib/baked.ts), loaded around the camera.
+          startBake(scenes.map((s) => s.id));
+
+          // Arms: placed every frame from the scrubbed hand targets (2-bone IK, joint limits);
+          // arms of scenes outside the render window are skipped.
+          setArmFilter(isSceneLive);
           const stopArms = startArmSolver();
-          // Idle loops (+ the rare neon flickers); none under reduced motion.
-          const idles = reduced ? [] : [...scenes.flatMap((s) => s.idle?.() ?? []), ...neonIdles()];
+          // Idle loops (+ the rare neon flickers), one clock per scene: paused outside the render
+          // window, slower / fewer on lower quality tiers (lib/idleClock.ts). None under reduced motion.
           const head = reduced ? null : journeyIdle();
+          const stopLoops = reduced
+            ? () => {}
+            : startIdleClock([
+                ...scenes.map((s) => ({
+                  scene: s.id,
+                  anims: [
+                    ...(s.idle?.() ?? []),
+                    ...[...document.querySelectorAll(`g[data-scene="${s.id}"]`)].flatMap((g) => neonIdles(g)),
+                  ],
+                })),
+                { scene: null, anims: head?.tweens ?? [] },
+              ]);
           const stopIdle = reduced
             ? () => {}
             : startIdle(
                 scenes.flatMap((s) => s.channels?.() ?? []),
                 () => timeline.progress(),
+                {
+                  isLive: isSceneLive,
+                  interval: () => IDLE_INTERVAL[getTier()],
+                  allow: () => getTier() !== 'low',
+                },
               );
+
+          // Build done: hide the scenes outside the render window now (one style pass).
+          releaseSceneWindow();
 
           let cancelBoot: (() => void) | undefined;
           const intro = !reduced && introAllowed && shouldPlayIntro() ? createIntro() : null;
@@ -274,9 +337,9 @@ export function StoryProvider({ children }: { children: ReactNode }) {
             scrubTween?.kill();
             trigger.kill();
             groupTriggers.forEach((t) => t.kill());
-            idles.forEach((a) => a.kill());
-            head?.tweens.forEach((a) => a.kill());
+            stopLoops();
             head?.stop();
+            setArmFilter(null);
             stopIdle();
             stopArms();
             clearArms();
@@ -287,19 +350,24 @@ export function StoryProvider({ children }: { children: ReactNode }) {
       );
     };
     setup();
+    markStoryReady();
 
     // Rebuild when the viewport's safe range changes (the line and flights depend on it).
-    let key = geometryKey();
+    let geometry = safeRange();
     let timer = 0;
     const onResize = () => {
       window.clearTimeout(timer);
       timer = window.setTimeout(() => {
-        const next = geometryKey();
-        if (next === key) return;
-        key = next;
+        const next = safeRange();
+        if (!geometryChanged(geometry, next)) return;
+        geometry = next;
+        // The rebuild is one long task: hide the stage across it, then fade it back in.
+        const stage = document.getElementById('story-stage');
+        if (stage) gsap.set(stage, { opacity: 0 });
         mm.revert();
         mm = gsap.matchMedia();
         setup();
+        if (stage) gsap.to(stage, { opacity: 1, duration: 0.3, ease: 'power1.out', delay: 0.05 });
       }, 250);
     };
     window.addEventListener('resize', onResize);

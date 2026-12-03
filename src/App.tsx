@@ -24,10 +24,11 @@ import { initSmoothScroll } from './lib/smoothScroll';
 import { EffectsProvider } from './state/effects';
 import { LocaleProvider } from './state/locale';
 import { getScrollState, refreshScrollStore, startScrollStore, subscribeScroll } from './state/scrollStore';
-import { StoryStage } from './story/StoryStage';
-import { isDebug, StoryProvider } from './story/useStoryProgress';
+import { signalIntroDone } from './lib/introSignal';
+import { whenStoryReady } from './lib/storyReady';
 
-const DebugOverlay = lazy(() => import('./story/DebugOverlay'));
+/** The story (stage, timeline, ?debug overlay): a lazy chunk, so the content shell comes first. */
+const StoryRoot = lazy(() => import('./story/StoryRoot'));
 
 declare global {
   interface Window {
@@ -40,9 +41,7 @@ export function App() {
     <LocaleProvider>
       <EffectsProvider>
         <LightboxProvider>
-          <StoryProvider>
-            <Site />
-          </StoryProvider>
+          <Site />
         </LightboxProvider>
       </EffectsProvider>
     </LocaleProvider>
@@ -56,7 +55,9 @@ function Site() {
 
   return (
     <>
-      <StoryStage />
+      <Suspense fallback={null}>
+        <StoryRoot />
+      </Suspense>
       <SkipLink />
       <NavBar />
       {/* No pinning (STORY.md): sections and short gaps in normal flow. Each scene is tied to its
@@ -83,11 +84,6 @@ function Site() {
       <EffectsLayer />
       <TerminalLauncher />
       <CustomCursor />
-      {isDebug() && (
-        <Suspense fallback={null}>
-          <DebugOverlay />
-        </Suspense>
-      )}
       <div className="grain" aria-hidden="true" />
     </>
   );
@@ -111,11 +107,18 @@ function useStartup() {
     // Every load starts at the top (index.html: scrollRestoration = 'manual'). A #section in the URL
     // is visited after the intro (smooth), or at once under reduced motion (no intro).
     const instant = prefersReducedMotion();
-    const raf = requestAnimationFrame(() => {
-      goToInitialHash({ instant });
-      ScrollTrigger.refresh();
-      refreshScrollStore();
-      window.bootDone?.();
+    // The boot loader stays up until the story chunk has mounted (its intro takes the screen first).
+    let raf = 0;
+    let cancelled = false;
+    void whenStoryReady().then(({ timedOut }) => {
+      if (cancelled) return;
+      if (timedOut) signalIntroDone(); // no story: nothing will play an intro
+      raf = requestAnimationFrame(() => {
+        goToInitialHash({ instant });
+        ScrollTrigger.refresh();
+        refreshScrollStore();
+        window.bootDone?.();
+      });
     });
     // Web fonts change layout height: once they are in, re-measure and, unless the visitor has
     // already scrolled, re-apply an instant initial #hash jump (the target may have moved).
@@ -142,6 +145,7 @@ function useStartup() {
     document.querySelectorAll('main section, #footer').forEach((el) => ro.observe(el));
 
     return () => {
+      cancelled = true;
       cancelAnimationFrame(raf);
       cancelAnimationFrame(reflow);
       ro.disconnect();

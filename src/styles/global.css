@@ -38,12 +38,10 @@
   border-radius: var(--radius-lg);
   /* Neon card border: hairline core + soft halo, brighter on hover. */
   box-shadow: var(--shadow-panel), var(--glow-card);
-  transition: box-shadow 200ms var(--ease-out-cubic);
+  /* Brighter on hover; never a box-shadow transition (STORY.md "Performance budget"). */
   &:hover {
     box-shadow: var(--shadow-panel), var(--glow-card-hover);
   }
-  backdrop-filter: blur(var(--blur-panel)) saturate(1.2);
-  -webkit-backdrop-filter: blur(var(--blur-panel)) saturate(1.2);
 }
 
 /* Content column. Below 1024px: centred, max-w-content. From 1024px: starts at the inline-start edge
@@ -201,15 +199,45 @@ main hr,
   }
 }
 
-/* ---------- Film grain: static SVG noise over everything, never interactive ---------- */
+/* ---------- Film grain: ONE static tiled image over everything, never animated or blended
+   (STORY.md "Performance budget"; off on the LOW tier). The tile is light and dark speckles at a low
+   alpha (scripts/grain.mjs), so plain alpha blending reads like the old overlay noise. ---------- */
 .grain {
   position: fixed;
   inset: 0;
   pointer-events: none;
   z-index: var(--z-grain);
-  opacity: 0.07;
-  mix-blend-mode: overlay;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.9 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-image: url('../assets/grain.webp');
+  background-size: 256px 256px;
+}
+:root[data-tier='low'] .grain {
+  display: none;
+}
+
+/* ---------- Quality tiers (src/lib/quality.ts): glass only on HIGH ----------
+   backdrop-filter re-blurs the moving story behind every panel each frame. MEDIUM / LOW use a solid,
+   more opaque tint of the same glass colour instead (no blur), which reads the same over the story. */
+:root[data-tier='high'] .panel {
+  /* Standard property only: the build adds prefixes (a hand-written -webkit- twin was collapsed
+     into the prefixed one alone, which Chrome ignores). */
+  backdrop-filter: blur(var(--blur-panel)) saturate(1.2);
+}
+:root:not([data-tier='high']) .panel {
+  background-color: color-mix(in oklab, var(--panel-bg), var(--color-base-0) 50%);
+}
+:root:not([data-tier='high']) [class*='backdrop-blur'] {
+  backdrop-filter: none;
+}
+:root:not([data-tier='high']) .nav-neon {
+  background-color: color-mix(in oklab, var(--color-base-0) 92%, transparent);
+}
+/* Neon tubes in the story: MEDIUM drops the wide bloom stroke, LOW keeps only the core and its
+   tight halo's faintest form (parts/neon.tsx). */
+:root:not([data-tier='high']) .neon-bloom {
+  display: none;
+}
+:root[data-tier='low'] .neon-halo {
+  stroke-opacity: 0.16;
 }
 
 /* ---------- Section reveal initial state (JS removes it; no-JS & reduced motion see content) ---------- */

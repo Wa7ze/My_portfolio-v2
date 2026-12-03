@@ -1,4 +1,4 @@
-import { FOCAL, FOCAL_CX, FOCAL_CY, H, STAGE_IDS, W } from './world';
+import { FOCAL, FOCAL_CX, FOCAL_CY, H, W } from './world';
 
 /*
  * Story framing (STORY.md "Layout"). A LAYOUT transform on #story-frame, recomputed on resize and
@@ -62,6 +62,12 @@ export function computeFrame(w: number, h: number, rtl: boolean): FrameInfo {
 let current: FrameInfo | null = null;
 export const currentFrame = () => current;
 
+/** Called after the frame changes (the camera re-applies its band offsets in px). */
+let frameListener: (() => void) | null = null;
+export function setFrameListener(fn: (() => void) | null) {
+  frameListener = fn;
+}
+
 /** Edge margin for everything that travels (STORY.md: about 4% of the viewport width). */
 export const SAFE_MARGIN = 0.04;
 
@@ -82,16 +88,20 @@ export function safeRange(
 /** Applies the frame now and on every resize / `dir` change. Returns a cleanup function. */
 export function attachFrame(): () => void {
   const apply = () => {
-    const frame = document.getElementById(STAGE_IDS.frame);
-    if (!frame) return;
+    // Every band repeats the frame (StoryStage: #story-frame is the main band's).
+    const frames = document.querySelectorAll('[data-story-frame]');
+    if (!frames.length) return;
     const rtl = document.documentElement.dir === 'rtl';
-    current = computeFrame(window.innerWidth, window.innerHeight, rtl);
-    frame.setAttribute('transform', current.transform);
+    const next = computeFrame(window.innerWidth, window.innerHeight, rtl);
+    const changed = next.transform !== current?.transform;
+    current = next;
+    if (changed) frames.forEach((f) => f.setAttribute('transform', next.transform));
     // Real text must never read mirrored: counter-flip it around its own centre.
     document.querySelectorAll<SVGGElement>('[data-unmirror]').forEach((el) => {
       const cx = Number(el.dataset.unmirror);
       el.setAttribute('transform', rtl ? `matrix(-1 0 0 1 ${2 * cx} 0)` : '');
     });
+    frameListener?.();
   };
   apply();
   window.addEventListener('resize', apply);

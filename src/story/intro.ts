@@ -43,7 +43,8 @@ export function shouldPlayIntro(): boolean {
 
 export function createIntro(): Intro {
   const root = document.documentElement;
-  const zoom = `#${STAGE_IDS.introZoom}`;
+  // Every band carries an intro-zoom group (StoryStage): they zoom together.
+  const zoom = '[data-intro-zoom]';
   const dark = `#${STAGE_IDS.introDark}`;
   const lit = '#s0-bulb-lit';
   const glow = '#s0-bulb-glow';

@@ -362,6 +362,20 @@ export function PcTower({ id, x, w = 92, h = 200 }: { id: string; x: number; w?:
 }
 
 /** Idle loops for a PC tower: spinning fans + a slow RGB cycle (transforms and opacity only). */
+/**
+ * A fan's centre (its own static art, the same at every viewport): measured once while it is
+ * rendered and cached, so a story rebuild never needs scenes outside the render window un-hidden.
+ */
+const fanCentres = new Map<string, { x: number; y: number }>();
+function fanCentre(el: Element): { x: number; y: number } {
+  const cached = fanCentres.get(el.id);
+  if (cached) return cached;
+  const b = (el as unknown as SVGGraphicsElement).getBBox();
+  const c = { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+  if (b.width || b.height) fanCentres.set(el.id, c);
+  return c;
+}
+
 export function pcIdle(id: string): gsap.core.Animation[] {
   const anims: gsap.core.Animation[] = [];
   const fans: [string, number][] = [
@@ -375,11 +389,11 @@ export function pcIdle(id: string): gsap.core.Animation[] {
   for (const [f, d] of fans) {
     const el = document.getElementById(`${id}-fan-${f}`);
     if (!el) continue;
-    const b = (el as unknown as SVGGraphicsElement).getBBox();
+    const c = fanCentre(el);
     anims.push(
       gsap.to(el, {
         rotation: 360,
-        svgOrigin: `${b.x + b.width / 2} ${b.y + b.height / 2}`,
+        svgOrigin: `${c.x} ${c.y}`,
         duration: d,
         ease: 'none',
         repeat: -1,

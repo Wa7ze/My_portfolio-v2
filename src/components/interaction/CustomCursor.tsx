@@ -1,6 +1,8 @@
 import { useEffect, useRef } from 'react';
 import { gsap } from '../../lib/gsap';
 import { prefersReducedMotion } from '../../lib/motion';
+import { currentScroll } from '../../lib/smoothScroll';
+import { getTier, subscribeTier } from '../../lib/quality';
 import { Ink, isEmptyAt, renderAllInk } from './ink';
 
 const INTERACTIVE = 'a, button, [role="button"], summary, label, [data-interactive]';
@@ -58,7 +60,8 @@ export function CustomCursor() {
     let vh = window.innerHeight;
 
     const resize = () => {
-      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      // LOW quality tier: the canvas at CSS resolution (STORY.md "Performance budget").
+      const dpr = getTier() === 'low' ? 1 : Math.min(2, window.devicePixelRatio || 1);
       vw = window.innerWidth;
       vh = window.innerHeight;
       canvas.width = vw * dpr;
@@ -75,7 +78,7 @@ export function CustomCursor() {
       const alive = ink.prune(now);
       ctx.clearRect(0, 0, vw, vh);
       if (!disabled) {
-        if (alive) renderAllInk(ctx, layer, ink.strokes, now, window.scrollX, window.scrollY, vw, vh);
+        if (alive) renderAllInk(ctx, layer, ink.strokes, now, 0, currentScroll(), vw, vh);
         if (pos) drawNode(pos);
       }
       // Stop when idle: nothing alive and nothing changed since the last frame.
@@ -123,7 +126,7 @@ export function CustomCursor() {
       wake();
     };
 
-    const page = (x: number, y: number) => ({ x: x + window.scrollX, y: y + window.scrollY });
+    const page = (x: number, y: number) => ({ x, y: y + currentScroll() });
 
     const onMove = (e: PointerEvent) => {
       if (e.pointerType !== 'mouse') return disable();
@@ -186,6 +189,7 @@ export function CustomCursor() {
 
     resize();
     window.addEventListener('resize', resize);
+    const offTier = subscribeTier(resize);
     window.addEventListener('pointermove', onMove, { passive: true });
     window.addEventListener('pointerdown', onDown);
     window.addEventListener('pointerup', onUp, { passive: true });
@@ -196,6 +200,7 @@ export function CustomCursor() {
     html.addEventListener('pointerleave', onLeave);
     return () => {
       stop();
+      offTier();
       html.classList.remove('custom-cursor');
       delete html.dataset.inking;
       window.removeEventListener('resize', resize);

@@ -3,6 +3,12 @@ import { gsap, ScrollTrigger } from './gsap';
 import { debugTuning } from '../story/config';
 import { landingY } from '../story/lib/scrollMap';
 import { easeInOutCubic, MOTION, prefersReducedMotion } from './motion';
+import { getTier, subscribeTier } from './quality';
+
+/** LOW quality tier: less scroll smoothing (STORY.md "Performance budget"). */
+const LOW_TIER_LERP = 0.16;
+const tierLerp = () =>
+  getTier() === 'low' ? Math.max(LOW_TIER_LERP, debugTuning().lerp) : debugTuning().lerp;
 
 let lenis: Lenis | null = null;
 
@@ -16,15 +22,30 @@ let lenis: Lenis | null = null;
 export function initSmoothScroll(): Lenis | null {
   if (lenis || prefersReducedMotion()) return lenis;
   // Lerp from the story tuning (debug sliders may override it; see src/story/config.ts).
-  lenis = new Lenis({ autoRaf: false, anchors: false, lerp: debugTuning().lerp });
+  lenis = new Lenis({ autoRaf: false, anchors: false, lerp: tierLerp() });
+  subscribeTier(() => {
+    if (lenis) lenis.options.lerp = tierLerp();
+  });
   lenis.on('scroll', ScrollTrigger.update);
-  gsap.ticker.add((time) => lenis?.raf(time * 1000));
+  // Prioritized: Lenis writes the scroll BEFORE GSAP renders the frame's tweens, so the scroll
+  // write never forces a synchronous style + layout of a DOM GSAP just dirtied (perf budget).
+  gsap.ticker.add((time) => lenis?.raf(time * 1000), false, true);
   gsap.ticker.lagSmoothing(0);
   return lenis;
 }
 
 export function getLenis(): Lenis | null {
   return lenis;
+}
+
+/**
+ * The current scroll position, without forcing a layout while Lenis drives the page: Lenis' own
+ * value then (reading window.scrollY makes Chrome update style + layout synchronously). Any other
+ * scroll (scrollbar drag, find-in-page, window.scrollTo) reads the real position: Lenis only learns
+ * about those in its own scroll listener, which may run after the caller's.
+ */
+export function currentScroll(): number {
+  return lenis && lenis.isScrolling === 'smooth' ? lenis.scroll : window.scrollY;
 }
 
 function maxScroll(): number {

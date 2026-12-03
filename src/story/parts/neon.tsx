@@ -30,13 +30,13 @@ export function NeonStroke({
     <g id={id}>
       <path
         {...common}
-        className={`stroke-halo-${neon}`}
+        className={`neon-bloom stroke-halo-${neon}`}
         strokeOpacity={0.1 * bloom}
         strokeWidth={width * 8}
       />
       <path
         {...common}
-        className={`stroke-halo-${neon}`}
+        className={`neon-halo stroke-halo-${neon}`}
         strokeOpacity={0.28 * bloom}
         strokeWidth={width * 3}
       />
@@ -355,8 +355,8 @@ export function signPowerOn(tl: gsap.core.Timeline, id: string, end: number, d: 
  * sign only ONE letter flickers (`data-flicker-target`: that letter's tspans); background strips
  * flicker whole. At most 2 flashes in any second.
  */
-export function neonIdles(): gsap.core.Animation[] {
-  return [...document.querySelectorAll<SVGElement>('[data-flicker]')].flatMap((host) => {
+export function neonIdles(root: ParentNode = document): gsap.core.Animation[] {
+  return [...root.querySelectorAll<SVGElement>('[data-flicker]')].flatMap((host) => {
     const seed = Number(host.dataset.flicker);
     if (!Number.isFinite(seed)) return [];
     const sel = host.dataset.flickerTarget;

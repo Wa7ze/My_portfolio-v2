@@ -244,7 +244,8 @@
   --panel-bg: var(--color-surface-0);
   --panel-shadow: 0 1px 0 0 rgb(204 252 255 / 0.06) inset, 0 24px 60px -24px rgb(0 0 0 / 0.85);
   /* Text halo for headings and links: a tight core + a wide faint bloom (body text never glows). */
-  --glow-text: 0 0 1px rgb(204 252 255 / 0.9), 0 0 10px rgb(0 240 255 / 0.45), 0 0 28px rgb(0 240 255 / 0.2);
+  /* At most 2 static layers (STORY.md "Performance budget"). */
+  --glow-text: 0 0 1px rgb(204 252 255 / 0.9), 0 0 14px rgb(0 240 255 / 0.45);
   --glow-text-soft: 0 0 8px rgb(0 240 255 / 0.3), 0 0 22px rgb(0 240 255 / 0.12);
   /* Box neon: hairline core ring + halo + bloom (buttons, card borders, header edge). */
   --glow-cyan:

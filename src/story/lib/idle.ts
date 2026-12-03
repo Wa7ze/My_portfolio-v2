@@ -66,21 +66,53 @@ function gateWeight(p: number, gate: readonly [number, number] | undefined, fade
   return w * w * (3 - 2 * w);
 }
 
+export interface IdleOptions {
+  /** Whether a scene is rendered (lib/sceneWindow.ts): channels of hidden scenes are skipped. */
+  isLive?: (scene: string | null) => boolean;
+  /** Minimum seconds between updates (quality tier: 0 = every frame, 1/30 on MEDIUM). */
+  interval?: () => number;
+  /** Whether a channel may move at all (LOW keeps only the breathing). */
+  allow?: (c: IdleChannel) => boolean;
+}
+
 /** Starts the idle driver; returns a stop function. */
-export function startIdle(channels: IdleChannel[], getProgress: () => number): () => void {
-  const live = channels
-    .filter((c) => document.querySelector(c.target))
-    .map((c) => {
-      if (c.prop !== 'opacity') gsap.set(c.target, { svgOrigin: c.origin ?? '0 0' });
-      return { ...c, set: gsap.quickSetter(c.target, c.prop) as (v: number) => void };
-    });
+export function startIdle(
+  channels: IdleChannel[],
+  getProgress: () => number,
+  opts: IdleOptions = {},
+): () => void {
+  const live = channels.flatMap((c) => {
+    const el = document.querySelector(c.target);
+    if (!el) return [];
+    if (c.prop !== 'opacity') gsap.set(c.target, { svgOrigin: c.origin ?? '0 0' });
+    return [
+      {
+        ...c,
+        set: gsap.quickSetter(c.target, c.prop) as (v: number) => void,
+        scene: el.closest('[data-scene]')?.getAttribute('data-scene') ?? null,
+        /** Last written value (NaN = never): unchanged values are not written again. */
+        last: Number.NaN,
+      },
+    ];
+  });
+  let lastTime = -1;
   const tick = (time: number) => {
+    const interval = opts.interval?.() ?? 0;
+    if (interval > 0 && time - lastTime < interval) return;
+    lastTime = time;
     const p = getProgress();
     for (const c of live) {
-      const w = gateWeight(p, c.gate, c.fade ?? 0.008);
+      if (opts.isLive && !opts.isLive(c.scene)) continue;
+      const allowed = opts.allow?.(c) ?? true;
+      const w = allowed ? gateWeight(p, c.gate, c.fade ?? 0.008) : 0;
       const kind = c.wave ?? 'sine';
       const v =
-        (c.base ?? 0) + w * c.amp * wave(kind, time * (c.freq ?? DEFAULT_FREQ[kind]) + (c.phase ?? 0));
+        w === 0
+          ? (c.base ?? 0)
+          : (c.base ?? 0) + w * c.amp * wave(kind, time * (c.freq ?? DEFAULT_FREQ[kind]) + (c.phase ?? 0));
+      // Gated off: the base value is written once, then the channel stays quiet.
+      if (Math.abs(v - c.last) < 1e-4) continue;
+      c.last = v;
       c.set(v);
     }
   };

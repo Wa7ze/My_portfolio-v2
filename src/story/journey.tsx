@@ -3,7 +3,9 @@ import { clampedCurve, fractionAt, type Curve } from './lib/curve';
 import { GLIDE } from './lib/glide';
 import { PAK, PakHead, pakIds } from './pak/PakHead';
 import type { HeadPoint, StoryScene } from './scenes/types';
-import { H, layerId, PARALLAX, sceneOrigin, STAGE_IDS, type LayerName, type Pt } from './world';
+import { currentFrame, setFrameListener } from './layout';
+import { setActiveScene } from './lib/sceneWindow';
+import { H, PARALLAX, sceneOrigin, STAGE_IDS, type LayerName, type Pt } from './world';
 
 /*
  * The journey (STORY.md "Pak's head and the guiding line"): ONE guiding line `<path id="guide-line">`
@@ -222,23 +224,52 @@ function bgOpacity(distance: number): number {
 const factor = (layer: LayerName) =>
   layer === 'bg' ? PARALLAX.bg : layer === 'fg' ? PARALLAX.fg : PARALLAX.mid;
 
-/** Applies a camera y (world) to every layer: bg 0.6×, mid/top 1×, fg 1.2× vertical parallax. */
+/**
+ * Applies a camera y (world) to every band: bg 0.6×, mid/top 1×, fg 1.2× vertical parallax.
+ * COMPOSITED (STORY.md "Performance budget"): each band is its own layer and the camera writes ONE
+ * CSS transform per band (px = world units × parallax × the layout's px per unit, snapped to device
+ * pixels), plus the bg bands' tone cross-fade as CSS opacity: panning never repaints the art.
+ * The camera also moves the render window (lib/sceneWindow.ts) with the floor it is on.
+ */
 export function makeCamera(scenes: readonly StoryScene[]): Camera {
-  const targets: { el: Element; origin: number; k: number; fade: boolean }[] = [];
-  scenes.forEach((s, i) => {
-    (['bg', 'mid', 'near', 'fg', 'top'] as const).forEach((layer) => {
-      const el = document.getElementById(layerId(s.id, layer));
-      if (el) targets.push({ el, origin: sceneOrigin(i), k: factor(layer), fade: layer === 'bg' });
-    });
+  const bands = [...document.querySelectorAll<HTMLElement>('[data-band]')].map((el) => {
+    const scene = el.dataset.scene;
+    const index = scene ? scenes.findIndex((s) => s.id === scene) : -1;
+    return {
+      el,
+      k: Number(el.dataset.band) || 0,
+      // Only the bg bands fade with camera distance.
+      origin: index >= 0 && el.dataset.fade !== undefined ? sceneOrigin(index) : null,
+      tf: '',
+      op: '',
+    };
   });
-  const world = [STAGE_IDS.line, STAGE_IDS.journey].map((id) => document.getElementById(id));
-  return (y) => {
-    for (const t of targets) {
-      t.el.setAttribute('transform', `translate(0 ${((t.origin - y) * t.k).toFixed(2)})`);
-      if (t.fade) t.el.setAttribute('opacity', bgOpacity(Math.abs(t.origin - y)).toFixed(3));
+  let last = 0;
+  const apply = (y: number) => {
+    last = y;
+    const ppu = currentFrame()?.pxPerUnit ?? 1;
+    const dpr = window.devicePixelRatio || 1;
+    for (const b of bands) {
+      if (b.k === 0) continue;
+      const px = Math.round(-y * b.k * ppu * dpr) / dpr;
+      const tf = `translate3d(0,${px}px,0)`;
+      if (tf !== b.tf) {
+        b.tf = tf;
+        b.el.style.transform = tf;
+      }
+      if (b.origin !== null) {
+        const op = bgOpacity(Math.abs(b.origin - y)).toFixed(3);
+        if (op !== b.op) {
+          b.op = op;
+          b.el.style.opacity = op;
+        }
+      }
     }
-    for (const el of world) el?.setAttribute('transform', `translate(0 ${(-y).toFixed(2)})`);
+    setActiveScene(Math.max(0, Math.min(scenes.length - 1, Math.round(y / H))));
   };
+  // The px per unit changes with the layout (resize, locale): re-apply the current camera.
+  setFrameListener(() => apply(last));
+  return apply;
 }
 
 /** Initial layer transform (camera at 0), so the first paint is already right. */
@@ -446,15 +477,21 @@ export function journeyIdle(): { tweens: gsap.core.Animation[]; stop: () => void
     .to(pak.blink, { scaleY: 1, duration: 0.1, ease: 'power1.out' });
   const sx = gsap.quickTo(pak.speed, 'scaleX', { duration: 0.25, ease: 'power2.out' });
   const sy = gsap.quickTo(pak.speed, 'scaleY', { duration: 0.25, ease: 'power2.out' });
-  let px = Number(gsap.getProperty(pak.root, 'x'));
-  let py = Number(gsap.getProperty(pak.root, 'y'));
+  // Cached element (no selector lookup per frame); the target is only re-aimed when it changes.
+  const root = document.querySelector(pak.root);
+  const read = (p: 'x' | 'y') => (root ? Number(gsap.getProperty(root, p)) || 0 : 0);
+  let px = read('x');
+  let py = read('y');
+  let last = 0;
   const tick = (_t: number, dt: number) => {
-    const x = Number(gsap.getProperty(pak.root, 'x'));
-    const y = Number(gsap.getProperty(pak.root, 'y'));
+    const x = read('x');
+    const y = read('y');
     const v = (Math.hypot(x - px, y - py) / Math.max(dt, 1)) * 1000; // local units / s
     px = x;
     py = y;
     const s = Math.min(0.22, Math.max(0, (v - 300) / 6000));
+    if (Math.abs(s - last) < 1e-4) return;
+    last = s;
     sx(1 + s);
     sy(1 - s * 0.7);
   };
