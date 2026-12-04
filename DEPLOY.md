@@ -42,7 +42,11 @@ legacy redirects, cache headers), so the dashboard only needs the repo link chan
 - `/work/helpdesk-system` returns a **301** to `/#projects`. `/about` → `/#about`, `/contact` → `/#contact`.
 - `/anything-else` shows the 404 page **with HTTP status 404**
   (`curl -I https://mazenportfolio.netlify.app/nope`).
-- `/robots.txt`, `/sitemap.xml`, `/manifest.json` and `/og-image.png` load.
+- `/robots.txt`, `/sitemap.xml`, `/llms.txt`, `/manifest.json` and `/og-image.png` load. The
+  sitemap's `lastmod`, `llms.txt`, the JSON-LD and the crawler copy of the content are generated at
+  build time from `src/content` by `seo/plugin.ts`.
+- Structured data: paste the URL into https://search.google.com/test/rich-results.
+- Security headers (`netlify.toml`): check with `curl -I https://mazenportfolio.netlify.app/`.
 - Share preview: paste the URL into https://www.opengraph.xyz/ (or LinkedIn's Post Inspector) to
   refresh cached previews of the old site.
 - Optional: in Google Search Console, submit `https://mazenportfolio.netlify.app/sitemap.xml`.

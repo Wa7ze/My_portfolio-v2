@@ -255,8 +255,12 @@
     </script>
 
     <div id="root">
-      <!-- Visually hidden summary for crawlers/no-JS (as in the legacy site); replaced when the app mounts. -->
+      <!--
+        Visually hidden copy of the site content for crawlers / AI tools / no-JS (as in the legacy
+        site). Filled at build time from src/content by seo/plugin.ts; replaced when the app mounts.
+      -->
       <main
+        data-prerender
         style="
           position: absolute;
           width: 1px;

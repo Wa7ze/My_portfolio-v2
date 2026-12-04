@@ -1,4 +1,6 @@
 User-agent: *
 Allow: /
 
+# AI-readable summary: https://mazenportfolio.netlify.app/llms.txt
+
 Sitemap: https://mazenportfolio.netlify.app/sitemap.xml

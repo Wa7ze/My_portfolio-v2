@@ -553,15 +553,17 @@ for (const locale of ['en', 'ar']) {
 // Idle states with a fake clock
 {
   const page = await freshPage(BASE, { clock: true });
-  await page.clock.runFor(15_100); // ping appears at 15s and lives 800ms
-  check(
-    'idle',
-    '15s heartbeat ping',
-    /ping \d+ms|ICMP echo reply|TTL=64|404: nothing here/.test(
-      (await page.locator('.z-effects').first().textContent()) ?? '',
-    ),
-  );
-  await page.clock.runFor(30_000); // → 45.1s
+  // The ping appears 15s after the app mounts and lives 800ms. The installed clock keeps running
+  // while the page loads, so part of those 15s has already passed: step through the window.
+  const pingRe = /ping \d+ms|ICMP echo reply|TTL=64|404: nothing here/;
+  await page.clock.runFor(11_000);
+  let pinged = false;
+  for (let i = 0; i < 50 && !pinged; i++) {
+    await page.clock.runFor(100);
+    pinged = pingRe.test((await page.locator('.z-effects').first().textContent()) ?? '');
+  }
+  check('idle', '15s heartbeat ping', pinged);
+  await page.clock.runFor(30_000); // → ~45.1s after mount
   check(
     'idle',
     '45s → "408 Request Timeout" toast',
@@ -777,6 +779,31 @@ for (const locale of ['en', 'ar']) {
     'robots.txt allows all + points to sitemap',
     robots.includes('Allow: /') && robots.includes('Sitemap: https://mazenportfolio.netlify.app/sitemap.xml'),
   );
+  check('seo', 'sitemap lastmod = a real date', /<lastmod>\d{4}-\d{2}-\d{2}<\/lastmod>/.test(sitemap));
+  // Prerendered content + JSON-LD in the raw HTML (what non-JS crawlers and AI tools read).
+  const raw = await (await ctx.request.get(BASE)).text();
+  check(
+    'seo',
+    'raw HTML holds the content (projects, experience, skills)',
+    raw.includes('Helpdesk &amp; Inventory Management System') &&
+      raw.includes('IT Support Specialist') &&
+      raw.includes('FastAPI') &&
+      raw.includes('<h1>Mazen Matran</h1>'),
+  );
+  const ld = raw.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)?.[1];
+  let person = null;
+  try {
+    person = JSON.parse(ld ?? '')['@graph'].find((n) => n['@type'] === 'Person');
+  } catch {
+    /* reported below */
+  }
+  check(
+    'seo',
+    'JSON-LD Person (name, job, GitHub + LinkedIn)',
+    person?.name === 'Mazen Matran' && person.jobTitle === 'Software Engineer' && person.sameAs?.length === 2,
+  );
+  const llms = await ctx.request.get(BASE + 'llms.txt');
+  check('seo', '/llms.txt', llms.ok() && (await llms.text()).startsWith('# Mazen Matran'));
 }
 
 for (const w of [768, 1920]) {
