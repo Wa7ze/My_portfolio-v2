@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { sectionTone } from '../../content/sections';
 import { wire } from '../../content/strings';
+import { analyticsEnabled, setConsent } from '../../lib/analytics';
 import { MOTION, prefersReducedMotion } from '../../lib/motion';
 import { goToSection } from '../../lib/navigation';
 import { useLocale } from '../../state/locale';
@@ -118,7 +119,18 @@ export function Footer() {
           <p>
             © {new Date().getFullYear()} {strings.footerRights}
           </p>
-          <p>{strings.footerBuiltWith}</p>
+          <p className="flex flex-wrap gap-x-4">
+            <span>{strings.footerBuiltWith}</span>
+            {analyticsEnabled && (
+              <button
+                type="button"
+                onClick={() => setConsent(null)}
+                className="underline decoration-edge-strong underline-offset-4 hover:text-neon"
+              >
+                {strings.cookieSettings}
+              </button>
+            )}
+          </p>
         </div>
       </div>
     </footer>

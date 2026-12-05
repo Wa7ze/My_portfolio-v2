@@ -37,8 +37,9 @@ function expectedStrings(locale) {
   const push = (label, value) => out.push([label, value]);
   for (const s of navSections) push(`nav.${s.navKey}`, t.nav[s.navKey]);
   for (const key of Object.keys(t)) {
-    // aria-only, checked separately
+    // aria-only, checked separately; consent UI only renders on the live host with a GA ID
     if (['nav', 'openMenu', 'closeMenu', 'language', 'themeToLight', 'themeToDark'].includes(key)) continue;
+    if (key.startsWith('consent') || key === 'cookieSettings') continue;
     push(`ui.${key}`, t[key]);
   }
   push('summary', profile.summary[locale]);
@@ -95,6 +96,9 @@ const browser = await chromium.launch({ executablePath: CHROME });
 const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, acceptDownloads: true });
 const failedRequests = [];
 ctx.on('response', (r) => r.status() >= 400 && failedRequests.push(`${r.status()} ${r.url()}`));
+// Analytics is consent-first (src/lib/analytics.ts): no Google request may happen during the run.
+const gaRequests = [];
+ctx.on('request', (r) => /googletagmanager|google-analytics/.test(r.url()) && gaRequests.push(r.url()));
 
 async function freshPage(url = BASE, opts = {}) {
   const page = await ctx.newPage();
@@ -728,7 +732,7 @@ for (const locale of ['en', 'ar']) {
 
   const html = await (await ctx.request.get(BASE)).text();
   const meta = [
-    ['<title>', "<title>Mazen's Life of a Request</title>"],
+    ['<title>', '<title>Mazen Matran | Software Engineer · Life of a Request</title>'],
     ['description', 'content="Mazen Matran | Software Engineer building with Flutter, Python, and AI."'],
     ['og:title', 'property="og:title" content="Mazen Matran | Software Engineer"'],
     [
@@ -801,6 +805,12 @@ for (const locale of ['en', 'ar']) {
     'seo',
     'JSON-LD Person (name, job, GitHub + LinkedIn)',
     person?.name === 'Mazen Matran' && person.jobTitle === 'Software Engineer' && person.sameAs?.length === 2,
+  );
+  check('privacy', 'no Google Analytics request without consent', gaRequests.length === 0, gaRequests[0]);
+  check(
+    'privacy',
+    'no _ga cookie without consent',
+    !(await ctx.cookies()).some((c) => c.name.startsWith('_ga')),
   );
   const llms = await ctx.request.get(BASE + 'llms.txt');
   check('seo', '/llms.txt', llms.ok() && (await llms.text()).startsWith('# Mazen Matran'));

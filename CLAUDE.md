@@ -99,9 +99,12 @@ The content is ported 1:1, but the visual design is new.
 - The terminal's `open github|linkedin|cv` actually opens the link (a legacy bug, fixed).
 - Pak (the mascot), the request path, layer tints, traceroute and the background grid are **not
   ported**. They belong to the story (spec: `STORY.md`; legacy notes: `docs/STORY_DEV.md`).
-- Site name / page title: `Mazen's Life of a Request` (tab title, manifest name and short_name,
-  `og:site_name`; user decision 2026-11-28). Arabic tab title: `مازن: حياة طلب`, set at runtime with
-  the locale. No em dash.
+- Site name: `Mazen's Life of a Request` (manifest name and short_name, `og:site_name`, JSON-LD;
+  user decision 2026-11-28). Page title (tab + Google headline):
+  `Mazen Matran | Software Engineer · Life of a Request` (user decision 2026-12-05). Arabic tab title:
+  `مازن: حياة طلب`, set at runtime with the locale. No em dash.
+- Google Analytics 4 behind a consent banner (user decision 2026-12-05): nothing loads and no cookie is
+  set before Accept; off while `site.gaMeasurementId` is empty (`src/lib/analytics.ts`).
 - English-only "wire" text (protocol eyebrows, badges, toasts, terminal, 404, teardown) stays
   English in both locales, as on the legacy site. Arabic switches `<html dir="rtl">`. Use logical
   CSS properties (`ms-`, `pe-`, `start-`, …), never left/right.

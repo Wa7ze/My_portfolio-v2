@@ -7,10 +7,13 @@ import './styles/global.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
+import { startAnalytics } from './lib/analytics';
 import { startQuality } from './lib/quality';
 
 // Quality tier first (html[data-tier] drives the CSS before the first paint).
 startQuality();
+// Google Analytics only if the visitor accepted on an earlier visit (consent banner otherwise).
+startAnalytics();
 
 const root = document.getElementById('root');
 if (!root) throw new Error('#root missing');

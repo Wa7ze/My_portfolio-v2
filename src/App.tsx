@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect } from 'react';
+import { ConsentBanner } from './components/interaction/ConsentBanner';
 import { CustomCursor } from './components/interaction/CustomCursor';
 import { EffectsLayer } from './components/interaction/EffectsLayer';
 import { TerminalLauncher } from './components/interaction/TerminalLauncher';
@@ -82,6 +83,7 @@ function Site() {
       </div>
       <LatencyCounter />
       <EffectsLayer />
+      <ConsentBanner />
       <TerminalLauncher />
       <CustomCursor />
       <div className="grain" aria-hidden="true" />

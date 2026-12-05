@@ -106,7 +106,7 @@ function jsonLd(): string {
   const data = {
     '@context': 'https://schema.org',
     '@graph': [
-      { '@type': 'WebSite', '@id': `${url}#website`, name: site.title, url },
+      { '@type': 'WebSite', '@id': `${url}#website`, name: site.name, url },
       {
         '@type': 'Person',
         '@id': `${url}#person`,

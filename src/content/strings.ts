@@ -22,6 +22,12 @@ export interface UiStrings {
   closeMenu: string;
   footerRights: string;
   footerBuiltWith: string;
+  /** Analytics consent banner + footer link (new UI strings, user-approved 2026-12-05). */
+  consentText: string;
+  consentAccept: string;
+  consentDecline: string;
+  consentRegion: string;
+  cookieSettings: string;
 
   /** Header brand text (STORY.md "Layout": the story's title). */
   brand: string;
@@ -82,6 +88,11 @@ export const ui: Localized<UiStrings> = {
     footerRights: 'Mazen Matran. All rights reserved.',
     // Updated per user decision: the site is no longer built with Flutter.
     footerBuiltWith: 'Built with React, TypeScript & GSAP',
+    consentText: 'This site uses Google Analytics cookies to count visits. Allow them?',
+    consentAccept: 'Accept',
+    consentDecline: 'Decline',
+    consentRegion: 'Cookie consent',
+    cookieSettings: 'Cookie settings',
 
     brand: 'Life of a Request',
     heroTitle: 'Software Engineer',
@@ -139,6 +150,11 @@ export const ui: Localized<UiStrings> = {
     closeMenu: 'إغلاق القائمة',
     footerRights: 'مازن مطران. جميع الحقوق محفوظة.',
     footerBuiltWith: 'صُنع باستخدام React وTypeScript وGSAP',
+    consentText: 'يستخدم هذا الموقع ملفات تعريف الارتباط من Google Analytics لإحصاء الزيارات. هل تسمح بها؟',
+    consentAccept: 'قبول',
+    consentDecline: 'رفض',
+    consentRegion: 'الموافقة على ملفات تعريف الارتباط',
+    cookieSettings: 'إعدادات ملفات تعريف الارتباط',
 
     brand: 'حياة طلب',
     heroTitle: 'مهندس برمجيات',
