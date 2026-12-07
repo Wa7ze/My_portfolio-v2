@@ -7,7 +7,17 @@ import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
-  { ignores: ['dist', 'legacy', 'node_modules', 'screenshots', '.lighthouse'] },
+  {
+    ignores: [
+      'dist',
+      'legacy',
+      'node_modules',
+      'screenshots',
+      '.lighthouse',
+      '.img2threejs',
+      'src/pak3d/pakModel.ts',
+    ],
+  },
   {
     files: ['**/*.{ts,tsx}'],
     extends: [js.configs.recommended, ...tseslint.configs.strict, jsxA11y.flatConfigs.recommended],

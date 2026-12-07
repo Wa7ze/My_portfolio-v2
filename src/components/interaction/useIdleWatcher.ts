@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { wire } from '../../content/strings';
+import { emitPakMood } from '../../lib/events';
 import { useEffects } from '../../state/effects';
 import { pickPingLabel } from './useClickRouter';
 
@@ -39,6 +40,7 @@ export function useIdleWatcher(): void {
         timedOut = true;
         setDim(true);
         showToast(wire.toasts.timeout);
+        emitPakMood('sleep');
       }, TIMEOUT_MS);
     };
 
@@ -48,6 +50,7 @@ export function useIdleWatcher(): void {
         timedOut = false;
         setDim(false);
         showToast(wire.toasts.reconnected);
+        emitPakMood('wake');
       }
       arm();
     };

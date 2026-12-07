@@ -10,7 +10,7 @@
 //            starts.
 //  flicker   only a few lights flicker, <= 2 flashes / s, none under reduced motion.
 //  theme     default dark, the toggle is remembered, no flash.
-//  scrollbar the neon scrollbar in both themes (idle / hover crops), dragging works with Lenis.
+//  scrollbar the page's own neon scrollbar in both themes: thumb, hover spot, held spot, drag scrolls.
 //  perf      no burst / shake code left in the build; frame times through the SHIP scene.
 //  fullpage  full-page + journey screenshots in both themes.
 // Usage: node scripts/check-pass8.mjs [base] [outDir] [all|map|dead|nav|signs|flicker|theme|scrollbar|perf|fullpage]
@@ -72,6 +72,8 @@ async function open(
 ) {
   const ctx = await browser.newContext({ viewport, reducedMotion });
   const page = await ctx.newPage();
+  // A closed page takes its context with it (long runs otherwise pile up renderer state).
+  page.on('close', () => ctx.close().catch(() => {}));
   page.on('pageerror', (e) => console.error('pageerror:', e.message));
   await page.addInitScript((t) => localStorage.setItem('theme', t), theme);
   const params = [debug && 'debug', live && 'bake'].filter(Boolean).join('&');
@@ -82,8 +84,12 @@ async function open(
     await page.evaluate(() =>
       [...document.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'AR')?.click(),
     );
-    await page.waitForFunction(() => document.documentElement.dir === 'rtl');
-    await page.waitForTimeout(900);
+    await page.waitForFunction(
+      () => document.documentElement.dir === 'rtl' && !document.documentElement.dataset.morphing,
+      null,
+      { timeout: 8000 },
+    );
+    await page.waitForTimeout(300);
   }
   if (debug) await page.addStyleTag({ content: '[data-story-debug]{visibility:hidden!important}' });
   return page;
@@ -577,70 +583,90 @@ if (run('theme')) {
 }
 
 /* ------------------------------------------------------------------ scrollbar */
+// The page's own neon scrollbar (components/interaction/NeonScrollbar.tsx, user request 2026-12-07):
+// the cursor draws over it, the point under the pointer darkens, a drag keeps the held point dark.
 if (only === 'scrollbar') {
   for (const theme of ['dark', 'light']) {
     const page = await open({ width: 1280, height: 800 }, { theme });
-    const geo = await page.evaluate(() => ({
-      sbw: innerWidth - document.documentElement.clientWidth,
-      max: document.documentElement.scrollHeight - innerHeight,
-      h: innerHeight,
-      w: innerWidth,
-    }));
     await page.evaluate(() =>
       window.scrollTo({ top: document.documentElement.scrollHeight * 0.3, behavior: 'instant' }),
     );
     await page.waitForTimeout(1600);
-    const thumb = await page.evaluate(({ max, h }) => {
-      const len = Math.max(20, (h * h) / (max + h));
-      const top = (scrollY / max) * (h - len);
-      return { top, len };
-    }, geo);
-    const crop = async (name) => {
+    const geo = await page.evaluate(() => {
+      const bar = document.querySelector('[data-scrollbar]').getBoundingClientRect();
+      const t = document.querySelector('.sb-thumb').getBoundingClientRect();
+      const max = document.documentElement.scrollHeight - innerHeight;
+      const len = Math.max(28, (innerHeight * innerHeight) / (max + innerHeight));
+      return {
+        w: innerWidth,
+        h: innerHeight,
+        bar: { x: bar.left, w: bar.width },
+        thumb: { top: t.top, len: t.height },
+        want: { top: (scrollY / max) * (innerHeight - len), len },
+        native: innerWidth - document.documentElement.clientWidth,
+        canvas: document.querySelector('canvas[data-ink]').getBoundingClientRect().right,
+      };
+    });
+    const lum = ([r, g, b]) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    const px = async (name, ys) => {
       const shot = await page.screenshot({ clip: { x: geo.w - 40, y: 0, width: 40, height: geo.h } });
       await sharp(shot)
         .resize(120, geo.h * 3, { kernel: 'nearest' })
         .toFile(join(outDir, `scrollbar-${theme}-${name}.png`));
-      // Brightest pixel inside the thumb.
-      const raw = await sharp(shot).raw().toBuffer({ resolveWithObject: true });
-      const { data, info } = raw;
-      const x = info.width - Math.ceil(geo.sbw / 2);
-      const y = Math.round(thumb.top + thumb.len / 2);
-      const i = (y * info.width + x) * info.channels;
-      const ti = (Math.round(geo.h - 4) * info.width + x) * info.channels;
-      return { thumb: [data[i], data[i + 1], data[i + 2]], track: [data[ti], data[ti + 1], data[ti + 2]] };
+      const { data, info } = await sharp(shot).raw().toBuffer({ resolveWithObject: true });
+      const x = info.width - 6;
+      return ys.map((y) => {
+        const i = (Math.round(y) * info.width + x) * info.channels;
+        return lum([data[i], data[i + 1], data[i + 2]]);
+      });
     };
-    const idle = await crop('idle');
-    const cx = geo.w - geo.sbw / 2;
-    const cy = thumb.top + thumb.len / 2;
-    await page.mouse.move(cx, cy);
-    await page.waitForTimeout(250);
-    const hover = await crop('hover');
-    const lum = ([r, g, b]) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    const mid = geo.thumb.top + geo.thumb.len / 2;
+    const [idleThumb, idleTrack] = await px('idle', [mid, geo.h - 4]);
     check(
-      `scrollbar ${theme}: styled (${geo.sbw}px), white-hot thumb on the ${theme} track, brighter on hover`,
-      geo.sbw > 0 &&
-        geo.sbw <= 14 &&
-        lum(idle.thumb) > 180 &&
-        lum(hover.thumb) >= lum(idle.thumb) &&
-        (theme === 'dark' ? lum(idle.track) < 30 : lum(idle.track) > 200),
-      JSON.stringify({ idle, hover }),
+      `scrollbar ${theme}: the page's own bar (native hidden), thumb where the scroll is, white-hot on the ${theme} track`,
+      geo.native === 0 &&
+        geo.bar.w === 12 &&
+        Math.abs(geo.thumb.top - geo.want.top) < 1.5 &&
+        Math.abs(geo.thumb.len - geo.want.len) < 1.5 &&
+        idleThumb > 170 &&
+        (theme === 'dark' ? idleTrack < 30 : idleTrack > 200),
+      JSON.stringify({ geo, idleThumb, idleTrack }),
     );
-    // Drag the thumb: the page scrolls (Lenis follows) and the story follows.
+    // Hover a point near the thumb's top: that point darkens, the rest of the thumb stays lit.
+    const cx = geo.w - 6;
+    const hy = geo.thumb.top + Math.min(20, geo.thumb.len * 0.25);
+    await page.mouse.move(cx, hy);
+    await page.waitForTimeout(350);
+    const [atSpot, away] = await px('hover', [hy, geo.thumb.top + geo.thumb.len - 8]);
+    check(
+      `scrollbar ${theme}: hovering darkens the point under the pointer, the cursor draws over the bar`,
+      atSpot < away - 40 && geo.canvas >= geo.w,
+      JSON.stringify({ atSpot, away, canvasRight: geo.canvas }),
+    );
+    // Drag from that point: the page and the story scroll, and the held point stays dark on the thumb.
     const before = await page.evaluate(() => ({
       y: scrollY,
       t: window.__story?.timeline.progress() ?? null,
     }));
     await page.mouse.down();
-    await page.mouse.move(cx, cy + 120, { steps: 12 });
-    await page.waitForTimeout(150);
-    await crop('drag');
+    await page.mouse.move(cx, hy + 120, { steps: 12 });
+    await page.waitForTimeout(200);
+    const held = await page.evaluate(() => {
+      const t = document.querySelector('.sb-thumb').getBoundingClientRect();
+      const s = document.querySelector('.sb-spot').getBoundingClientRect();
+      return { grab: s.top + s.height / 2 - t.top, top: t.top, len: t.height };
+    });
+    const [dragSpot, dragAway] = await px('drag', [held.top + held.grab, held.top + held.len - 8]);
     await page.mouse.up();
     await page.waitForTimeout(1800);
     const after = await page.evaluate(() => ({ y: scrollY, t: window.__story?.timeline.progress() ?? null }));
     check(
-      `scrollbar ${theme}: dragging the thumb scrolls the page and the story`,
-      after.y > before.y + 200 && after.t > before.t,
-      JSON.stringify({ before, after }),
+      `scrollbar ${theme}: dragging scrolls the page and the story, the held point stays dark`,
+      after.y > before.y + 200 &&
+        after.t > before.t &&
+        Math.abs(held.grab - (hy - geo.thumb.top)) < 2 &&
+        dragSpot < dragAway - 40,
+      JSON.stringify({ before, after, held, dragSpot, dragAway }),
     );
     await page.close();
   }

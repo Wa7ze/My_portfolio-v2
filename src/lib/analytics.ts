@@ -7,6 +7,7 @@ import { site } from '../content/site';
  *  - the choice is kept in localStorage; "Cookie settings" in the footer clears it (the banner returns);
  *  - Decline / withdraw disables GA for the visit and deletes its cookies.
  * Page views, scrolls, outbound clicks and the CV download are GA4 "enhanced measurement".
+ * Real-user speed (Core Web Vitals: lib/vitals.ts) is a lazy chunk loaded with GA, after consent.
  * Off while `site.gaMeasurementId` is empty, in dev, under ?debug and on any host but the live one.
  */
 export type Consent = 'granted' | 'denied' | null;
@@ -60,6 +61,7 @@ function load() {
   s.async = true;
   s.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(GA_ID)}`;
   document.head.appendChild(s);
+  void import('./vitals').then((m) => m.reportVitals());
 }
 
 /** Off the critical path: after the browser is idle (the boot and intro come first). */

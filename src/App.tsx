@@ -2,9 +2,11 @@ import { lazy, Suspense, useEffect } from 'react';
 import { ConsentBanner } from './components/interaction/ConsentBanner';
 import { CustomCursor } from './components/interaction/CustomCursor';
 import { EffectsLayer } from './components/interaction/EffectsLayer';
+import { NeonScrollbar } from './components/interaction/NeonScrollbar';
 import { TerminalLauncher } from './components/interaction/TerminalLauncher';
 import { useClickRouter } from './components/interaction/useClickRouter';
 import { useIdleWatcher } from './components/interaction/useIdleWatcher';
+import { Ground } from './components/layout/Ground';
 import { LatencyCounter } from './components/layout/LatencyCounter';
 import { NavBar } from './components/layout/NavBar';
 import { SkipLink } from './components/layout/SkipLink';
@@ -18,13 +20,15 @@ import { Hero } from './components/sections/Hero';
 import { Projects } from './components/sections/Projects';
 import { Skills } from './components/sections/Skills';
 import { LightboxProvider } from './components/ui/Lightbox';
-import { ScrollTrigger } from './lib/gsap';
+import { gsap, ScrollTrigger } from './lib/gsap';
 import { prefersReducedMotion } from './lib/motion';
 import { goToInitialHash, onActiveSectionChanged } from './lib/navigation';
 import { initSmoothScroll } from './lib/smoothScroll';
 import { EffectsProvider } from './state/effects';
 import { LocaleProvider } from './state/locale';
 import { getScrollState, refreshScrollStore, startScrollStore, subscribeScroll } from './state/scrollStore';
+import { startBuildIns } from './lib/buildIn';
+import { loadDisplayFont } from './lib/displayFont';
 import { signalIntroDone } from './lib/introSignal';
 import { whenStoryReady } from './lib/storyReady';
 
@@ -56,6 +60,8 @@ function Site() {
 
   return (
     <>
+      {/* The whole site sits on the gravity grid: below the story, which stands in front of it. */}
+      <Ground ticker={gsap.ticker} />
       <Suspense fallback={null}>
         <StoryRoot />
       </Suspense>
@@ -83,6 +89,7 @@ function Site() {
       </div>
       <LatencyCounter />
       <EffectsLayer />
+      <NeonScrollbar />
       <ConsentBanner />
       <TerminalLauncher />
       <CustomCursor />
@@ -114,6 +121,10 @@ function useStartup() {
     let cancelled = false;
     void whenStoryReady().then(({ timedOut }) => {
       if (cancelled) return;
+      // The first screen is up: the display face loads while the intro plays.
+      loadDisplayFont();
+      // The sections build themselves in as they are reached (after the intro).
+      startBuildIns();
       if (timedOut) signalIntroDone(); // no story: nothing will play an intro
       raf = requestAnimationFrame(() => {
         goToInitialHash({ instant });

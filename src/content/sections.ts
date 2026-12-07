@@ -17,7 +17,7 @@ export const sections: SectionDef[] = [
   { id: 'home', hash: 'home', eyebrow: wire.eyebrows.home, navKey: 'home', visible: true },
   { id: 'about', hash: 'about', eyebrow: wire.eyebrows.about, navKey: 'about', visible: true },
   { id: 'skills', hash: 'skills', eyebrow: wire.eyebrows.skills, navKey: 'skills', visible: true },
-  { id: 'projects', hash: 'projects', eyebrow: wire.eyebrows.projects, navKey: 'work', visible: true },
+  { id: 'projects', hash: 'projects', eyebrow: wire.eyebrows.projects, navKey: 'projects', visible: true },
   {
     id: 'approach',
     hash: 'approach',
@@ -51,7 +51,11 @@ export function sectionById(id: SectionId): SectionDef {
 }
 
 /** Hash → first visible section using that hash. */
+/** Old hashes that still resolve ("My Work" became "Projects", user decision 2026-12-06). */
+const HASH_ALIASES: Record<string, string> = { work: 'projects' };
+
 export function sectionForHash(hash: string): SectionDef | undefined {
-  const name = hash.replace(/^#/, '');
+  const raw = hash.replace(/^#/, '');
+  const name = HASH_ALIASES[raw] ?? raw;
   return visibleSections.find((s) => s.hash === name);
 }

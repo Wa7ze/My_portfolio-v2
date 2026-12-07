@@ -36,6 +36,13 @@ for (const width of widths) {
         await page.getByRole('button', { name: 'AR', exact: true }).click();
       });
     await page.keyboard.press('Escape');
+    await page
+      .waitForFunction(
+        () => document.documentElement.dir === 'rtl' && !document.documentElement.dataset.morphing,
+        null,
+        { timeout: 8000 },
+      )
+      .catch(() => {});
   }
   // Scroll through once so every section's one-time reveal has fired.
   const height = await page.evaluate(() => document.documentElement.scrollHeight);

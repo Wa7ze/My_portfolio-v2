@@ -50,12 +50,12 @@ const ID = 's4';
 const RIG_ID = `${ID}-dev`;
 const SHIP = { cx: 918, baseline: DESK_Y - 4, size: 62 } as const;
 const LETTERS = [
-  { ch: 'S', dx: -54 },
-  { ch: 'H', dx: -16 },
-  { ch: 'I', dx: 16 },
-  { ch: 'P', dx: 44 },
+  { ch: 'S', dx: -66 },
+  { ch: 'H', dx: -18 },
+  { ch: 'I', dx: 20 },
+  { ch: 'P', dx: 56 },
 ] as const;
-const DEPTH = 6; // extrusion copies
+const DEPTH = 12; // extrusion copies
 const SINK = 10; // how far a face sinks into its depth
 const WORD_TOP = SHIP.baseline - SHIP.size * 0.72;
 const ZIP_FROM = { x: SHIP.cx, y: WORD_TOP - 46 };
@@ -232,7 +232,12 @@ function Flipper({ side, children }: { side: Side; children: React.ReactNode }) 
   );
 }
 
-/** The SHIP word itself (one face or one extrusion copy). */
+/* ---------------------------------------------------------------- the SHIP word
+ * A solid 3D word (user decision 2026-12-06, replacing the Phase 3 concepts): bright red faces on a
+ * deep extrusion that shades from dark red into near-black, standing on a soft black contact
+ * shadow. The press (build) squishes `s4-L{i}`, sinks `s4-F{i}` into its depth and dims
+ * `s4-ship-glow`; nothing else.
+ */
 function Word({ dx, ch, dy = 0, className }: { dx: number; ch: string; dy?: number; className: string }) {
   return (
     <text
@@ -248,32 +253,25 @@ function Word({ dx, ch, dy = 0, className }: { dx: number; ch: string; dy?: numb
   );
 }
 
+/** Extrusion copy k (0 = the back) shades from near-black at the back to deep red behind the face. */
+const depthShade = (k: number) => (k < DEPTH * 0.55 ? 'fill-night-950' : 'fill-story-ship-deep');
+
 function ShipButton() {
   return (
     <g data-focal>
-      {/* Steady red neon light (dims on the press): a soft bloom + a halo round the letters. */}
+      {/* Contact shadow: the word stands on the desk. */}
+      <ellipse
+        cx={SHIP.cx + DEPTH * 0.6}
+        cy={SHIP.baseline + DEPTH * 1.6 + 2}
+        rx={128}
+        ry={7}
+        className="fill-night-950"
+        fillOpacity={0.55}
+      />
+      {/* Steady red light (dims on the press): a soft bloom behind the word. */}
       <g id={`${ID}-ship-glow`}>
         <Glow cx={SHIP.cx} cy={SHIP.baseline - SHIP.size * 0.35} rx={170} ry={74} color="red" opacity={0.6} />
-        <g data-unmirror={SHIP.cx} opacity={0.45}>
-          {LETTERS.map(({ ch, dx }) => (
-            <text
-              key={ch}
-              x={SHIP.cx + dx}
-              y={SHIP.baseline}
-              textAnchor="middle"
-              fontSize={SHIP.size}
-              fontWeight={800}
-              className="fill-none stroke-story-ship font-display"
-              strokeWidth={9}
-              strokeOpacity={0.4}
-              strokeLinejoin="round"
-            >
-              {ch}
-            </text>
-          ))}
-        </g>
       </g>
-      {/* 3D letters: darker extrusion + bright face; a press sinks the face into its depth. */}
       <g data-unmirror={SHIP.cx}>
         {LETTERS.map(({ ch, dx }, i) => (
           <g key={ch} id={`${ID}-L${i}`}>
@@ -281,13 +279,26 @@ function ShipButton() {
               <Word
                 key={k}
                 ch={ch}
-                dx={dx + (DEPTH - k) * 1.2}
-                dy={(DEPTH - k) * 2}
-                className="fill-story-ship-deep"
+                dx={dx + (DEPTH - k) * 1}
+                dy={(DEPTH - k) * 1.6}
+                className={depthShade(k)}
               />
             ))}
             <g id={`${ID}-F${i}`}>
               <Word ch={ch} dx={dx} className="fill-story-ship" />
+              {/* A dark lip on the lower right of each face: the edge turning into the depth. */}
+              <text
+                x={SHIP.cx + dx + 0.9}
+                y={SHIP.baseline + 0.9}
+                textAnchor="middle"
+                fontSize={SHIP.size}
+                fontWeight={800}
+                className="fill-none stroke-night-950 font-display"
+                strokeWidth={1.1}
+                strokeOpacity={0.45}
+              >
+                {ch}
+              </text>
             </g>
           </g>
         ))}

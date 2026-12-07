@@ -75,7 +75,7 @@ Shown before Flutter starts and removed by `window.bootDone()` (`lib/main.dart`)
 ### 1.4 Language (i18n) and RTL. Arabic exists.
 - [x] Two locales: English (`en`, default on every load) and Arabic (`ar`). `lib/core/app_state.dart` `LocaleController`
 - [x] **Arabic switches the whole layout to RTL** (Flutter `Directionality`). Gutter, path and latency pill are mirrored. Protocol and code strings stay LTR (`textDirection: TextDirection.ltr`). — ✎ **Changed (decision):** mirroring via `<html dir=rtl>` + logical CSS. The gutter and path no longer exist (§6.9).
-- [x] The locale is not persisted: it resets to EN on reload, and the URL does not change.
+- [x] The locale is remembered across reloads (localStorage, like the theme; user decision 2026-12-07, reversing the legacy reset to EN). The URL does not change.
 - [x] **What is translated:** nav labels, hero title/subtitle/CTA, summary, experience, education, skills (group names and some items), certificate section headings, contact title/subtitle/labels, footer, theme-toggle labels. Strings are in `lib/core/strings/en_strings.dart` and `lib/core/strings/ar_strings.dart`. — ✎ **Changed (decision):** theme-toggle labels dropped with the theme; the contact tile labels are now translated (§3.7).
 - [x] **What stays English in both locales (by design, `docs/AUDIT.md`):** the name, all protocol/status labels, project titles/summaries/overviews/tags, certificate titles/issuers/dates, the Approach heading and principles, 404 copy, teardown copy, terminal, toasts and badges, `Skip to content`, `<mm/>`.
 - [x] Control: `EN` / `AR` pill pair in the nav bar (active pill filled cyan).
@@ -127,7 +127,7 @@ Every section has an English-only, LTR "protocol" eyebrow label above its headin
   - [x] `Home` / `الرئيسية` → `#home`
   - [x] `About` / `نبذة عني` → `#about`
   - [x] `Skills` / `المهارات` → `#skills`
-  - [x] `My Work` / `أعمالي` → `#projects`
+  - [x] `My Work` / `أعمالي` → `#projects` — ✎ **Changed (decision 2026-12-06):** `Projects` / `المشاريع`; old `#work` links resolve to `#projects`.
   - [ ] `Approach` / `النهج` → `#approach` — ✗ **Not ported:** hidden until real principles exist (user decision).
   - [x] `Experience` / `الخبرة` → `#experience`
   - [x] `Get in touch` / `تواصل معي` → `#contact`
@@ -147,7 +147,7 @@ Every section has an English-only, LTR "protocol" eyebrow label above its headin
 - [x] H1: `Mazen Matran` (not translated)
 - [x] Title (cyan): EN `Software Engineer` · AR `مهندس برمجيات`
 - [x] Subtitle: EN `Building innovative solutions with Flutter, Python, and AI.` · AR `أبني حلولاً مبتكرة باستخدام Flutter وPython والذكاء الاصطناعي.`
-- [x] Button 1 (NetButton): EN `See My Work` · AR `شاهد أعمالي`. Scrolls to `#projects`.
+- [x] Button 1 (NetButton): EN `See My Work` · AR `شاهد أعمالي`. Scrolls to `#projects`. — ✎ **Changed (decision 2026-12-06):** EN `See Projects` · AR `شاهد المشاريع` (the section was renamed).
 - [x] Button 2 (CV download, §6.3): EN `Download Full CV` · AR `تحميل السيرة الذاتية الكاملة` — ✎ **Changed (decision):** plus a third CTA, `Get in touch`/`تواصل معي` → `#contact` (§5), and the `About Me` teaser panel.
 - [x] The section is at least full viewport height
 
@@ -217,7 +217,7 @@ Every section has an English-only, LTR "protocol" eyebrow label above its headin
 
 ### 3.4 Projects, `#projects`. `lib/sections/s3_api_projects.dart`, data in `lib/data/portfolio_content.dart`
 - [x] Eyebrow: `200 OK /projects`
-- [x] H2: EN `My Work` · AR `أعمالي`
+- [x] H2: EN `My Work` · AR `أعمالي` — ✎ **Changed (decision 2026-12-06):** EN `Projects` · AR `المشاريع`.
 - [x] Subtitle: EN `Case studies & selected projects.` · AR `دراسات حالة ومشاريع مختارة.`
 - [x] Card layout: header row `GET` (green) + `/projects/{slug}` + expand chevron (clickable, toggles expand) → title → summary → tag chips → *(expanded: overview paragraph + JSON block + gallery strip)* → footer row: link EN `View on GitHub` · AR `عرض على GitHub` + `200 OK · {n}ms`
 - [x] Only one card is expanded at a time. Expansion animates its height (500ms). — ✎ **Changed (decision):** the expanded body appears instantly (no height animation); `aria-expanded`/`aria-controls`.
@@ -233,6 +233,8 @@ Every section has an English-only, LTR "protocol" eyebrow label above its headin
 
 **Project entries in display order** (English in both locales):
 
+✎ **Changed (decision 2026-12-06):** only **P1 Helpdesk** and **P3 Outfitly** are kept, plus a new **Job Applier** project (P7 below). Project summaries and overviews are now shown in Arabic in the Arabic site (translations in `src/content/projects.ts`); titles and tags stay as written. P2, P4, P5 and P6 are removed from the site with their images (they stay in git history); their entries below are kept for the record.
+
 **P1. `helpdesk-system`**
 - [x] Title: `Helpdesk & Inventory Management System`
 - [x] Summary: `Production FastAPI + React helpdesk and inventory platform serving ~300 daily users, with ticket approval workflows, device inventory, and activity tracking, built and shipped solo end-to-end.`
@@ -242,7 +244,7 @@ Every section has an English-only, LTR "protocol" eyebrow label above its headin
 - [x] Cover image: `helpdesk-system/2.png` (not rendered currently). Gallery: `helpdesk-system/1.png`, `2.png`, `3.png`, `4.png` — ✎ **Changed (decision):** the cover is now rendered on the card (md+).
 - [x] Overview: `An independent, full-stack helpdesk and inventory system used daily by roughly 300 employees at a real company. The backend is built with Python and FastAPI on PostgreSQL, exposing a REST API for ticketing, device/inventory records, and role-based access control, deployed on Render; the frontend is a React + TypeScript SPA deployed on Netlify. The ticketing module supports full approval workflows (create, edit, close, and approve requests), the inventory module tracks devices with bulk Excel import, and an activity log records changes across the system for auditability. This project demonstrates end-to-end ownership of a production system: API design, relational data modeling, authentication, deployment, and a responsive UI — all shipped and actively used, not just a demo.`
 
-**P2. `portfolio-website`**
+**P2. `portfolio-website`** — ✗ **Removed (decision 2026-12-06).**
 - [x] Title: `Portfolio Website`
 - [x] Summary: `This site: a responsive Flutter web app with a theme system (dark/light), full Arabic/English i18n with RTL support, and choreographed motion built on Flutter's animation and custom-painting APIs.` — ✎ **Changed (decision):** rewritten for the new stack: `This site: a responsive React + TypeScript web app with full Arabic/English i18n and RTL support, smooth scrolling, and a scroll-driven animated story choreographed with GSAP.`
 - [x] Tags: `Flutter`, `Dart`, `i18n / RTL`, `Custom Animation`, `Responsive Design` — ✎ **Changed (decision):** `React`, `TypeScript`, `GSAP`, `Tailwind CSS`, `i18n / RTL`.
@@ -261,7 +263,7 @@ Every section has an English-only, LTR "protocol" eyebrow label above its headin
 - [x] Cover: `outfitly-app/1.png`. Gallery: `outfitly-app/1.png`, `2.png`, `3.png` (portrait phone shots, 258×558)
 - [x] Overview: `Outfitly is my graduation project: an AI-powered wardrobe companion split cleanly between a Flutter cross-platform client and a Django + TensorFlow backend. The Flutter app handles the digital wardrobe, outfit planner, and social feed, communicating with the backend over a REST API; the backend uses TensorFlow models to analyze clothing items and generate personalized outfit recommendations. Building it meant working across the whole stack — mobile UI/UX in Flutter, API contract design, and integrating a trained ML model into a real product — which is what made it the strongest demonstration of my range as an engineer during my degree.`
 
-**P4. `nutritrack-website`**
+**P4. `nutritrack-website`** — ✗ **Removed (decision 2026-12-06).**
 - [x] Title: `Nutritrack Website`
 - [x] Summary: `Django-based social nutrition tracker (~65% individual contribution) — built the authentication system and validated it with Selenium functional tests and JMeter load tests.`
 - [x] Tags: `Python`, `Django`, `SQLite`, `Selenium`, `JMeter`
@@ -270,7 +272,7 @@ Every section has an English-only, LTR "protocol" eyebrow label above its headin
 - [x] Cover: `nutritrack-website/1.png`. Gallery: `nutritrack-website/1.png`, `2.png`, `3.png`
 - [x] Overview: `NutriTrack is a social nutrition-tracking platform built with Django, HTML, and SQLite, where I owned roughly 65% of the project. My core contribution was the authentication and account system — signup, login, profile management, and follow/unfollow logic — plus the meal-posting and search features that sit on top of it. I also designed and ran the test suite: functional test cases in Selenium to verify user flows end to end, and load/performance testing with Apache JMeter to check the app under concurrent traffic. This project reflects both backend ownership and a QA mindset — building the feature and proving it works under load, not just that it compiles.`
 
-**P5. `clubconnect-website`**
+**P5. `clubconnect-website`** — ✗ **Removed (decision 2026-12-06).**
 - [x] Title: `ClubConnect Website`
 - [x] Summary: `Full-stack member benefits platform — account management, benefit redemption, and an admin-facing backend for a member offers program (ticketing, fuel discounts, parking).`
 - [x] Tags: `Full-Stack Web`, `Database Design`, `Member Management`
@@ -279,7 +281,7 @@ Every section has an English-only, LTR "protocol" eyebrow label above its headin
 - [x] Cover: `clubconnect-website/1.png`. Gallery: `clubconnect-website/1.png`, `2.png`, `3.png`
 - [x] Overview: `ClubConnect is a member-benefits platform that centralizes access to movie ticketing, fuel discounts, parking, and other exclusive offers behind a single member account system. I designed the data model for members and benefit entitlements, built the backend logic for account management and benefit redemption, and implemented the front-end views members use to browse and claim offers. The project's focus was on clean relational data design and a straightforward, reliable user flow — the parts of full-stack development that matter most for a real membership product, rather than a purely visual exercise.`
 
-**P6. `eary-woods-game`**
+**P6. `eary-woods-game`** — ✗ **Removed (decision 2026-12-06).**
 - [x] Title: `Eary Woods Game`
 - [x] Summary: `Unity horror roll-a-ball game — wrote the C# gameplay systems: player movement/physics, enemy AI behavior, and level scripting.`
 - [x] Tags: `Unity`, `C#`, `Game AI`, `Physics`
@@ -287,6 +289,13 @@ Every section has an English-only, LTR "protocol" eyebrow label above its headin
 - [x] Response time: `200 OK · 119ms`
 - [x] Cover: `eary-woods-game/1.png`. Gallery: `eary-woods-game/1.png`, `2.png`, `3.png` (~2MB PNGs each; WebP conversion will help most here)
 - [x] Overview: `Eary Woods is a horror-themed roll-a-ball game built in Unity, where I was responsible for coding most of the core gameplay in C#: physics-driven player movement and input handling, an enemy AI state system that drives chase/patrol behavior to create tension, and scripted level logic and triggers. Beyond gameplay code, I worked on level design adjustments to pace the horror atmosphere correctly. The project is a concrete demonstration of applied game-engine programming — physics, AI state machines, and player-facing game feel — rather than just using pre-built Unity assets.`
+
+**P7. `job-applier`** — ✎ **Added (decision 2026-12-06).** Display order: Helpdesk, Job Applier, Outfitly.
+- [x] Title: `Job Applier`
+- [x] Summary and overview: EN + AR in `src/content/projects.ts` (drafted from the project's README and code, approved by the user; "over 2,000 applications" from the local report, kept by decision).
+- [x] Tags: `Python`, `Telethon`, `Flask`, `SQLite`, `Playwright`, `Automation`
+- [x] GitHub: none (no public repo): the card shows no GitHub link and its JSON block has no `repo` line.
+- [x] Gallery: `job-applier/1`…`5` (portal dashboard, dashboard stats, applications, forms, settings), screenshots of the local portal with personal data redacted; cover `job-applier/1`.
 
 - [x] Response time is computed as `40 + (sum of slug char codes % 141)`. The comment says the range is 40–180ms, but two projects compute to 174 and 175. I'll port the formula as-is unless you say otherwise. — ✔ **Resolved:** the formula is ported as-is (174/175ms included).
 

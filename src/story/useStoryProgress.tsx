@@ -6,6 +6,7 @@ import { signalIntroDone } from '../lib/introSignal';
 import { markStoryReady } from '../lib/storyReady';
 import { afterBoot, createIntro, shouldPlayIntro } from './intro';
 import { buildJourney, journeyIdle } from './journey';
+import { bytesFlow, startPakMoods } from './pak/moods';
 import { attachFrame, computeFrame, safeRange } from './layout';
 import { getTier, IDLE_INTERVAL } from '../lib/quality';
 import { clearArms, setArmFilter, startArmSolver } from './lib/armSolver';
@@ -16,7 +17,7 @@ import { initSceneWindow, isSceneLive, releaseSceneWindow } from './lib/sceneWin
 import { getKnots, rebuildKnots, scrollFor, setNavJump, setScrollGroups, storyTimeAt } from './lib/scrollMap';
 import { neonIdles, signPowerOn } from './parts/neon';
 import { scenes } from './scenes';
-import { HEAD_W, sceneOrigin } from './world';
+import { HEAD_W, sceneOrigin, STAGE_IDS } from './world';
 
 export interface StoryContextValue {
   /** Master timeline, normalized to duration 1 (timeline position === story time). */
@@ -276,8 +277,12 @@ export function StoryProvider({ children }: { children: ReactNode }) {
                     ...[...document.querySelectorAll(`g[data-scene="${s.id}"]`)].flatMap((g) => neonIdles(g)),
                   ],
                 })),
-                { scene: null, anims: head?.tweens ?? [] },
+                { scene: null, anims: [...(head?.tweens ?? []), bytesFlow(STAGE_IDS.head)] },
               ]);
+          // Pak's interactive moods (gaze, sleep / wake, dizzy, wink): time-based, never scrubbed.
+          const stopMoods = reduced ? () => {} : startPakMoods(STAGE_IDS.head);
+          // Riding down the line vs flying up (time-based, follows the direction of story time).
+          const stopFlight = journey.startFlight();
           const stopIdle = reduced
             ? () => {}
             : startIdle(
@@ -338,6 +343,8 @@ export function StoryProvider({ children }: { children: ReactNode }) {
             trigger.kill();
             groupTriggers.forEach((t) => t.kill());
             stopLoops();
+            stopMoods();
+            stopFlight();
             head?.stop();
             setArmFilter(null);
             stopIdle();

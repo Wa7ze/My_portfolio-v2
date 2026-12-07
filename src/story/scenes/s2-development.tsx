@@ -25,9 +25,9 @@ import type { StoryScene } from './types';
  * Section 2, "Development" (0.28–0.44): tone 0, violet neon, a `</>` sign, a cyan strip under the desk.
  * A desk with a main monitor (code editor) and a smaller, angled secondary one (terminal), a big white
  * glass-panel PC tower, an RGB mechanical keyboard and a gaming mouse. The developer (t-shirt, shorts) waits
- * relaxed; when the head lands, one hand goes to the keyboard (small, occasional finger taps) and the
- * other to the side of the head, scratching with a slow, small back-and-forth of the fingers (the
- * elbow stays still). Then the head moves on along the line and the hands go back to the thighs.
+ * relaxed; when the head lands, the RIGHT (near) hand goes to the top of the head, thinking, in front of
+ * it, with a slow, small scratch of the fingers (the elbow stays still), and the LEFT (far) hand to the
+ * keyboard (small, occasional finger taps). Then the head moves on along the line and the hands go back to the thighs.
  */
 const ID = 's2';
 const RIG_ID = `${ID}-dev`;
@@ -88,16 +88,16 @@ export const s2Development: StoryScene = {
       gsap.set(`#${ID}-caret`, { y: -CARET_STEP });
     }
     if (reduced) {
-      armSet(tl, RIG_ID, 'N', 'keys', range[0]);
-      armSet(tl, RIG_ID, 'F', 'head', range[0]);
+      armSet(tl, RIG_ID, 'N', 'headTop', range[0]);
+      armSet(tl, RIG_ID, 'F', 'keys', range[0]);
       armSet(tl, RIG_ID, 'F', 'thigh', range[1]);
       armSet(tl, RIG_ID, 'N', 'thigh', range[1]);
       return;
     }
-    // The head lands (0.300) → the near (right) hand to the keys, then the far (left) hand to the
-    // side of the head: it is BEHIND the head, only the fingers peek out past the back of the skull.
-    armTo(tl, RIG_ID, 'N', 'keys', 0.302, 0.014, { lift: 10 });
-    armTo(tl, RIG_ID, 'F', 'head', 0.305, 0.018);
+    // The head lands (0.300) → the far (left) hand to the keys, then the near (right) hand up onto the
+    // top of the head (drawn in front of it: the near arm lives in the Near layer).
+    armTo(tl, RIG_ID, 'F', 'keys', 0.302, 0.014, { lift: 10 });
+    armTo(tl, RIG_ID, 'N', 'headTop', 0.305, 0.018);
     // While the Skills section is read, the code gets written: the last lines of the editor type out
     // one by one (the caret follows) and the terminal prints its last rows (scrubbed, so the stretch
     // between the gestures is never still).
@@ -110,14 +110,14 @@ export const s2Development: StoryScene = {
       tl.to(`#${ID}-out-${row}`, { opacity: 1, duration: 0.004, ease: 'sine.out' }, 0.33 + k * 0.022),
     );
     // The head leaves (0.398) → both hands back to the thighs.
-    armTo(tl, RIG_ID, 'F', 'thigh', 0.401, 0.018);
-    armTo(tl, RIG_ID, 'N', 'thigh', 0.404, 0.016, { lift: 8 });
+    armTo(tl, RIG_ID, 'N', 'thigh', 0.401, 0.018);
+    armTo(tl, RIG_ID, 'F', 'thigh', 0.404, 0.016, { lift: 8 });
   },
   idle: () => devIdle(ID),
   channels: () => [
     ...armIdle(RIG_ID, 0.1),
-    ...typing(RIG_ID, 'N', DOCKED),
+    ...typing(RIG_ID, 'F', DOCKED),
     // The scratch: a slow, small back-and-forth of the fingers only (the elbow stays still).
-    { target: idleOf(RIG_ID, 'armF-h'), prop: 'rotation', amp: 5, wave: 'scratch', freq: 1.1, gate: DOCKED },
+    { target: idleOf(RIG_ID, 'armN-h'), prop: 'rotation', amp: 5, wave: 'scratch', freq: 1.1, gate: DOCKED },
   ],
 };

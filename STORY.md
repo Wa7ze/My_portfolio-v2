@@ -13,6 +13,9 @@ legacy story inputs live in docs/STORY_DEV.md: read both before working on a sce
 ## Rules
 - Never run git commit or push unless I explicitly tell you to.
 - Never overwrite or restructure this file. Put implementation notes in docs/STORY_DEV.md.
+- Changes I ask for directly in a session that are not in this file get logged in
+  docs/CHANGES_LOG.md. When I attach a new STORY.md, compare it against docs/CHANGES_LOG.md and the
+  current code first, list any conflicts, and ask me before reverting anything.
 - Before writing code, enter plan mode and show me the plan for the scenes.
 - We refine the story one section at a time; stop for my review after each requested change.
 
@@ -57,6 +60,22 @@ characters with real detail, in a clean flat-illustration style:
 - Anatomy: a smooth, continuous silhouette, with limbs that flow into the torso instead of overlapping
   blocks. Shaped torso (chest, waist, hips), shoulder caps, tapering arms and legs, defined knees
   and elbows, and hands with four fingers and a thumb, knuckle hints and proper wrist joints.
+- FULL BODY RIG (mandatory): every body is one connected skeleton, so NO part ever floats or sits
+  disconnected (for example, a thigh hanging under the stomach attached to nothing). The hierarchy:
+  - pelvis (root) > lower spine > upper spine > neck stub (where the head lands)
+  - upper spine > left/right shoulder > upper arm > forearm > hand
+  - pelvis > left/right hip joint > thigh > knee > shin/calf > ankle > foot
+  Every body part is a distinct, shaped piece attached to its joint: NECK, SHOULDERS (rounded caps
+  that cover the arm joint), CHEST, STOMACH/abdomen (a softer section between chest and hips that
+  bends when leaning), HIPS/pelvis, THIGHS (starting AT the hip joints, thick at the top, tapering to
+  the knee), KNEES, SHINS/CALVES (with a calf curve), ANKLES and FEET.
+- Joints are covered: rounded joint caps and overlapping clothing hide every seam, so the body reads
+  as one continuous figure from any pose. Thighs connect into the hips under the shorts/trousers;
+  arms connect into the shoulders under the sleeves.
+- Sitting poses: the thighs run forward from the hips along the chair seat, the knees bend over the
+  seat edge, the shins drop to the floor, and the feet rest flat. The stomach compresses slightly and
+  the chest leans with the spine.
+- Proportions are consistent across all characters (same rig, different clothes).
 - Shading: two-tone cel shading on every part (base plus shadow), consistent with the scene's light
   direction, soft ambient-occlusion shadows where limbs and clothes overlap, and a subtle rim light
   in neon (see the color system).
@@ -196,27 +215,80 @@ Loading
 - The story code and scene assets are code-split and lazy-loaded so the content appears fast;
   preload only the current and next scene.
 
+## Site-wide features (current state: keep these, do not revert)
+These were added directly in Claude Code sessions and are part of the site:
+- Gravity grid: the whole site sits on a graph-paper grid; the pointer pulls the lines, and clicks
+  or pings send ripples. It also paints the alternating section floor tones. Cost-reduced on lower
+  tiers (coarser sampling, glow clipped to the pointer area, the pull lets go while scrolling on the
+  lowest tier).
+- Cursor: no moving cursor trail. Only press-and-drag drawing on empty space leaves ink (page
+  anchored, fades after 1.5s), plus the custom cursor ring and click pings.
+- The custom cursor (ring and pings) is ALWAYS the top layer of the site, above the image viewer /
+  lightbox (project galleries, the CV preview), modals, the consent banner, the terminal and the
+  debug overlay. Layering uses one z-index scale defined in the theme tokens, and the cursor and
+  ink never block clicks.
+- Typography: Unbounded (name and headings, loaded after first paint behind a size-matched
+  fallback), Tilt Neon (header brand and neon signs), Alexandria (Arabic headings), IBM Plex Sans
+  Arabic (2 weights).
+- Protocol lines close each heading row with a block cursor; panels that carry protocol text have a
+  header strip with three LED bytes.
+- Hero entrance: the name rises out of word masks after the intro, then the other hero lines fade up.
+- Hover and press: buttons step up and press down (and act immediately), tiles lift, photos zoom
+  1.03, links draw an underline.
+- Images: grid-pattern placeholders that fade into the image, AVIF versions of every image.
+- Theme toggle (dark/light), neon scrollbar, GA4 behind a consent banner (Core Web Vitals only after
+  consent), SEO (readable content, JSON-LD, llms.txt, sitemap, security headers).
+- DESIGN.md and PRODUCT.md in the repo describe the design system and product; keep them in sync.
+
 ## Pak's head and the guiding line: the core loop
-- The guiding line: one continuous SVG `<path id="guide-line">` spanning the whole story, and it
-  passes EXACTLY THROUGH the neck point of every body (the spot where the head sits).
-- The head is ALWAYS on the guiding line. It never leaves it. At each body the head decelerates
+
+### The guiding line
+- One continuous SVG `<path id="guide-line">` from the first scene's body to the last one. It passes
+  EXACTLY THROUGH the neck point of every body (the spot where the head sits) and ENDS at the last
+  body: it never continues past the final scene.
+- RANDOM EVERY VISIT: the line's shape between bodies is generated fresh on each page load (a new
+  random seed per visit), so the path is different every time. Within one visit it stays the same,
+  so scrolling back and forth is consistent.
+- It flows like WATER GOING DOWN A STREAM: it ALWAYS moves DOWNWARD (its vertical position only ever
+  increases along the path, it never climbs back up), while meandering left and right in broad,
+  irregular bends. Vary the bend width, count and rhythm between sections so no two look alike.
+- NO sharp turns, ever: build it from smooth curves (Catmull-Rom or cubic Bezier) with a minimum
+  turn radius, uses the whole site width, freely crosses under the content, and stays inside the
+  viewport margins. The generator must guarantee these rules for every seed (clamp and re-roll if
+  a seed breaks them).
+- Style: dashed ahead of Pak, solid and glowing on the part already travelled. The line is a bright
+  neon tube (a near-white core with a faint cyan and hot-pink halo).
+
+### Going DOWN: riding the line
+- While the user scrolls DOWN, the head rides the guiding line. At each body it decelerates
   smoothly as it approaches the neck point, stops there and lands (squash-and-stretch, small settle
   bounce), stays for the scene, then does an anticipation dip and accelerates off along the line
   toward the next body.
-- So the cycle is: travelling on the line > stopping on a body (still on the line) > travelling on
-  the line > ... across every section.
-- The line is smooth and wide: flowing curves built from a few control points (Catmull-Rom or cubic
-  Bezier), large sweeping arcs across the whole site width, NO sharp angles or tight zigzags.
-  It stays inside the viewport margins and freely crosses under the content.
-- Style: reuse the legacy request path look (docs/STORY_DEV.md): dashed ahead of Pak, solid and
-  glowing on the part already travelled. The line is a bright neon tube (a near-white core with a
-  faint cyan and hot-pink halo) along its whole length.
-- The head travels with MotionPathPlugin (path: "#guide-line", align, autoRotate with a small max tilt,
-  start/end values per segment). While travelling it uses the legacy "traveling" mood, with squash and
-  stretch when scroll speed is high.
+- The head travels with MotionPathPlugin along the line (align, autoRotate with a small max tilt).
+  While travelling it uses the "traveling" mood, with squash and stretch when scroll speed is high.
+
+### Going UP: flying freely
+- Whenever the user scrolls UP (anywhere on the site, including back from the end), the head
+  LEAVES the line and FLIES FREELY back up to the previous bodies. The line stays where it is (fully
+  drawn and lit up to the furthest point reached); only Pak moves.
+- The free flight is still a scripted path (generated per visit, deterministic within the visit)
+  but it must FEEL free and clearly different from the way down: wide upward swoops and arcs, gentle
+  banking into turns (the head tilts with the curve), a little overshoot above the target body
+  before settling down onto its neck point, and the occasional playful flourish (a lazy loop or a
+  quick spin), never sharp or jittery. It still lands exactly on each body's neck point with the
+  same landing (squash, settle bounce).
+- It uses a happy "flying" mood (eyes and LEDs brighter) while flying up.
+- Switching direction mid-travel must never teleport the head: blend smoothly between the line
+  path and the flight path (about 0.3 to 0.4s) from wherever the head currently is. Once landed on
+  a body, both directions start from the same neck point.
+- Scrolling down again after flying up: the head rejoins the line from the body it is on and rides
+  it downward again.
+
+### Both directions
 - Accessories belong to the role, not the head: glasses appear when the head lands on a client body
   and disappear when it leaves. The tie is part of the client body.
 - The Section 3 meeting head is the only exception: it stays on the meeting screen, off the line.
+- Nav jumps still land on the target scene's first frame with the head already on that scene's body.
 
 ## Travelling objects
 Each travelling object has its own kind of motion. None of them follow Pak's guiding line.
@@ -307,6 +379,8 @@ The per-section color themes (blue, green, orange, purple, red, yellow) are REMO
 
 Base: alternating monochrome sections
 - Every section (site content section and its story scene) alternates between two base tones.
+- The alternating tones are painted by the GRAVITY GRID layer as floor tones (the story's own
+  backdrop and tone washes no longer paint), see "Site-wide features".
 - Dark theme (default): BLACK > GREY > BLACK > GREY ... (suggested: black #0A0A0C, grey #1A1A1E).
 - Light theme: SUGAR WHITE > DARKER GREY > SUGAR WHITE > DARKER GREY ... (suggested: sugar white
   #FAF8F5, darker grey #DCDCE0).
@@ -350,16 +424,36 @@ Neon city
 - Motion: anticipation, overshoot and follow-through (back.out, power3.inOut). Nothing linear.
   This overrides the `ease: 'none'` advice in the scene template: positions on the master timeline
   map to scroll, but each individual tween inside a section uses a real ease.
-- Pak's head is the legacy Pak mascot: port legacy/lib/scene/pak/pak_painter.dart to an SVG
-  component (PakHead) with the same look. It must support accessories (glasses) and expressions
-  (focused, surprised, talking, determined, relieved, happy/satisfied) and effects (exclamation mark
-  pop, nod). Reuse the legacy moods where they fit.
+- Pak's head is PAK 2.0 (the current design, which replaced the legacy look): a packet device with
+  a shell, a header cap with LED bytes, an antenna, side ports, a visor and LED eyes
+  (src/story/pak/PakHead.tsx). Keep this identity in everything below.
+- Pak 2.0 details that stay: the antenna springs with follow-through when Pak departs and lands,
+  and the cap's LED bytes light in sequence as an idle loop.
+- Pak must now look three-dimensional EVERYWHERE on the site (the story, the meeting screen, the
+  favicon and icons, and any UI badge or toast) so he stands out from the flat illustration.
+  - Build the 3D model with the img2threejs skill, using Pak 2.0 as the reference. Start from the
+    existing 404 model (src/notfound/pakModel.ts) where it helps, so there is ONE shared Pak model.
+  - Do NOT run live 3D in the browser, except on the 404 page, which keeps its existing live
+    three.js Pak with its 2D fallback (now using the shared model).
+  - Everywhere else, PRE-RENDER the model to images at build time: a sprite set covering every
+    expression (neutral, focused, surprised, talking, determined, relieved, happy/satisfied, plus
+    the interactive moods: sleeping, startled, dizzy, wink, and gaze directions), with and without
+    glasses, at a few turn angles (about -30 to +30 degrees) so he can tilt along the guiding line.
+    Lit to match the neon style (soft key light, white-hot rim light with a faint cyan/pink halo).
+    WebP/AVIF at 1x and 2x, plus the favicon and app icon sizes (replacing the current icons).
+  - The LED bytes and LED eyes may stay as small live overlays on top of the sprite so their loops
+    keep working, as long as they line up with the 3D render at every angle.
+  - Keep the model source and the render script in the repo (scripts/) so the sprites can be
+    regenerated after any change.
+  - The PakHead component swaps sprites (expression, glasses, angle) and keeps the existing effects
+    (exclamation mark pop, nod, squash and stretch, antenna spring) using transforms only.
 - Legacy WIP scenes in ../My_portfolio (hero_desk_scene.dart, server_room_scene.dart,
   dev_desk_scene.dart) are references for Sections 0 to 2: port their ideas, but this spec wins
   wherever they differ.
 - The site content must stay readable on top of the story at every progress value.
-- Interactive moods (dizzy on rate limit, sleeping on idle, waving on external links, etc.) are NOT
-  part of this pass. They can be layered onto the story Pak later.
+- Interactive moods ARE part of the site now (keep them): Pak's gaze follows the pointer (throttled
+  to about 15 Hz, off on the lowest tier), he sleeps at the 408 idle timeout, looks startled on
+  reconnect, gets dizzy on 429, and winks on external links.
 
 ## Section mapping
 Each scene is tied to one content section, in page order:
@@ -369,7 +463,7 @@ Each scene is tied to one content section, in page order:
 | Section 0: The idea     | Home (hero)              |
 | Section 1: Received     | About                    |
 | Section 2: Development  | Skills                   |
-| Section 3: The update   | Projects ("My work")     |
+| Section 3: The update   | Projects                 |
 | Section 4: Ship it      | Experience               |
 | Section 5: Delivered    | Contact (holds through the footer) |
 
@@ -390,6 +484,7 @@ scene's focal area (never under the content), in the white-hot neon style:
 | Section 5  | "DELIVERED" with a check mark          |
 
 - Signs are mounted on the scene's wall with small brackets and a visible cable.
+- Sign typeface: Tilt Neon.
 - A sign turns on when its scene starts (a quick, realistic neon power-on: one or two blinks, then
   steady) and stays steady while the scene plays. At most one letter may flicker occasionally.
 - Signs stay in English in both languages (they are part of the illustration).
@@ -399,6 +494,7 @@ scene's focal area (never under the content), in the white-hot neon style:
 ### Section 0: "The idea" (intro + Home)
 A. On load (time-based, ~3s, skippable by scrolling):
 - Black screen, a bulb flickers off/on then lights up gradually; amber glow blooms outward.
+  The intro's zoom-out also zooms the gravity grid.
 - Camera zooms out: the bulb is floating above the CLIENT's head.
 - Client: headless body wearing a tie, sitting at a desk with ONE monitor.
   Pak's head is on the body, wearing glasses.
@@ -430,8 +526,9 @@ B. On scroll:
   tower on the desk, and an RGB gaming keyboard and mouse (see "Props and equipment detail").
 - A headless body in a black t-shirt and black shorts (black on black) sits at the desk.
 - Pak's head arrives along the line and lands on that body.
-- Arms: one hand on the keyboard with small, occasional finger taps; the other hand on the side of
-  the head, scratching with a slow, small back-and-forth of the fingers (the elbow stays still).
+- Arms: the RIGHT hand rests on top of the head, thinking (drawn IN FRONT of the head, per the
+  layering rule), with a slow, small scratch of the fingers (the elbow stays still). The LEFT hand
+  is on the keyboard, typing with small, occasional finger taps.
 - Continuing to scroll: the head accelerates off along the line.
 
 ### Section 3: "The update" (Projects)
@@ -455,9 +552,14 @@ B. On scroll:
 - My head arrives along the line and lands on the developer body at the desk, finishing the request.
   The developer is back in black on black (black t-shirt and black shorts).
 - A big button on the desk: the button IS the word "SHIP" in red (no separate button shape).
-  The letters have visible 3D depth (an extruded darker-red side), so a press visibly pushes them
-  down into their own depth, not just a scale change.
-- The SHIP word glows with a steady red neon light before it is pressed.
+- REDESIGN the SHIP word (the current one doesn't look good). Use the impeccable skill to propose 3
+  creative, distinct concepts, each shown as a rendered mockup, and wait for me to pick one.
+  Constraints for every concept:
+  - It is still the word "SHIP", red, the brightest red on screen, sitting on the desk, pressed by
+    the hand, and it fits the white-hot neon city style.
+  - Letters with real depth and material (the press must visibly push them down, not just scale).
+  - The press behavior stays exactly as below: squish and dim, NO effects.
+  - Built from static artwork plus transforms/opacity only, within the performance budget.
 - The press is SIMPLE: NO effects at all. No flash, no confetti, no sparks, no shockwave rings or
   circles, no speed lines, no shake, no camera punch-in, no heartbeat pulse, no jelly ripple.
   Play it as beats:
@@ -519,8 +621,11 @@ B. On scroll:
 - Check the neon signs: each scene's sign is fully visible in the focal area and matches the scene.
 - Scrub the ?debug overlay slider forward and backward through every section transition, with
   ScrollTrigger markers on, and confirm:
-  - the head is always on the guiding line, stops exactly at each neck point, and is never in two
-    places (except the meeting head in Section 3);
+  - going down, the head rides the guiding line; going up, it flies freely on a different path;
+    switching direction mid-travel blends smoothly with no teleport; it stops exactly at each neck
+    point and is never in two places (except the meeting head in Section 3);
+  - the guiding line always moves downward, has no sharp turns, ends at the last body, and is
+    different on each reload (check at least 5 reloads for rule violations);
   - the line and all flights are smooth (no sharp corners), wide, and never leave the viewport margins;
   - the swerving objects replay identically in both scroll directions;
   - one normal mouse-wheel step and one trackpad swipe each play a smooth run of frames, with no

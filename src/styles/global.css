@@ -5,7 +5,42 @@
    Tailwind can't see composed names, so every combination is generated here. */
 @source inline('{fill,stroke}-{halo,tube,core,deep}-{cyan,pink,violet,lime,amber}');
 
+/* ---------- Display-face stand-in ----------
+   Unbounded loads at the boot hand-off (lib/displayFont.ts). Until it arrives, headings use a local
+   Arial scaled to Unbounded's advance widths and metrics, so the name and the headings break into the
+   same lines before and after the swap (no layout shift). Latin only: Arabic falls through to
+   Alexandria. Values from `node scripts/font-fallback.mjs` (name at 600, headings at 500). */
+@font-face {
+  font-family: 'Unbounded Fallback';
+  src: local('Arial'), local('ArialMT'), local('Helvetica'), local('Liberation Sans');
+  font-weight: 100 549;
+  size-adjust: 131.5%;
+  ascent-override: 76.1%;
+  descent-override: 19%;
+  line-gap-override: 0%;
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Unbounded Fallback';
+  src:
+    local('Arial Bold'), local('Arial-BoldMT'), local('Helvetica Bold'), local('Helvetica-Bold'),
+    local('Liberation Sans Bold');
+  font-weight: 550 900;
+  size-adjust: 139%;
+  ascent-override: 71.9%;
+  descent-override: 18%;
+  line-gap-override: 0%;
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
 /* ---------- Named z-index layers (values live in theme.css) ---------- */
+@utility z-ground {
+  z-index: var(--z-ground);
+}
 @utility z-story {
   z-index: var(--z-story);
 }
@@ -26,6 +61,22 @@
 }
 @utility z-terminal {
   z-index: var(--z-terminal);
+}
+@utility z-consent {
+  z-index: var(--z-consent);
+}
+@utility z-debug {
+  z-index: var(--z-debug);
+}
+/* A full-screen layer shown as a manual popover (lib/topLayer.ts): drop the UA popover box. */
+@utility top-layer {
+  margin: 0;
+  border: 0;
+  padding: 0;
+  max-width: none;
+  max-height: none;
+  background: transparent;
+  color: inherit;
 }
 @utility z-skip {
   z-index: var(--z-skip);
@@ -131,6 +182,9 @@ main hr,
 
 @layer base {
   html {
+    /* The site's default size (user decision 2026-12-07): everything in rem grows 10%, as at 110%
+       browser zoom. A percentage, so the visitor's own font-size setting still applies. */
+    font-size: 110%;
     background: var(--color-base-0);
     color: var(--color-fg);
     font-family: var(--font-body);
@@ -157,6 +211,12 @@ main hr,
   ::selection {
     background: var(--selection);
     color: var(--color-fg);
+  }
+
+  /* The text caret is part of the palette too (terminal input, any field). */
+  input,
+  textarea {
+    caret-color: var(--color-neon);
   }
 
   :focus-visible {
@@ -240,17 +300,130 @@ main hr,
   stroke-opacity: 0.16;
 }
 
-/* ---------- Section reveal initial state (JS removes it; no-JS & reduced motion see content) ---------- */
-.js-reveal [data-reveal] {
-  opacity: 0;
-  transform: translateY(16px);
-  transition:
-    opacity var(--dur-reveal) var(--ease-out-cubic),
-    transform var(--dur-reveal) var(--ease-out-cubic);
+/* ---------- The wire: protocol lines, packet headers (2026-12-05) ----------
+   Every section's protocol line is set like a request on the wire, with a solid neon block cursor
+   (GitHub's engineering-paper eyebrow, borrowed). Panels that carry wire text are PACKETS: a header
+   strip like Pak's cap (wire at the start, Pak's three LED bytes at the end) over the payload. */
+@utility wire-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-family: var(--font-mono);
+  font-size: var(--text-label);
+  line-height: var(--text-label--line-height);
+  letter-spacing: var(--text-label--letter-spacing);
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--color-neon);
+  white-space: nowrap;
 }
-.js-reveal [data-reveal='done'] {
+.wire-cursor {
+  display: inline-block;
+  width: 0.62em;
+  height: 1.15em;
+  border-radius: 1px;
+  background: var(--color-neon);
+  box-shadow: 0 0 10px rgb(0 240 255 / 0.45);
+}
+:root[data-theme='light'] .wire-cursor {
+  box-shadow: 0 0 8px rgb(0 240 255 / 0.35);
+}
+
+@utility packet-head {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  min-height: 2.75rem;
+  padding: 0.55rem 1.5rem;
+  border-bottom: 1px solid var(--color-edge);
+  background: linear-gradient(180deg, var(--packet-cap), transparent);
+  border-start-start-radius: inherit;
+  border-start-end-radius: inherit;
+  font-family: var(--font-mono);
+  font-size: var(--text-mono);
+  line-height: var(--text-mono--line-height);
+  @media (width >= 40rem) {
+    padding-inline: 2rem;
+  }
+}
+:root {
+  --packet-cap: rgb(204 252 255 / 0.06);
+}
+:root[data-theme='light'] {
+  --packet-cap: rgb(0 101 122 / 0.07);
+}
+.packet-bytes {
+  display: inline-flex;
+  flex-shrink: 0;
+  gap: 5px;
+}
+.packet-bytes i {
+  width: 7px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--color-core-cyan);
+  box-shadow: 0 0 6px var(--color-halo-cyan);
+}
+.packet-bytes i:nth-child(2) {
+  background: var(--color-core-pink);
+  box-shadow: 0 0 6px var(--color-halo-pink);
+}
+.packet-bytes i:nth-child(3) {
+  background: var(--color-core-lime);
+  box-shadow: 0 0 6px var(--color-halo-lime);
+}
+:root[data-theme='light'] .packet-bytes i {
+  background: var(--color-deep-cyan);
+  box-shadow: 0 0 5px rgb(0 240 255 / 0.5);
+}
+:root[data-theme='light'] .packet-bytes i:nth-child(2) {
+  background: var(--color-deep-pink);
+  box-shadow: 0 0 5px rgb(255 46 136 / 0.4);
+}
+:root[data-theme='light'] .packet-bytes i:nth-child(3) {
+  background: var(--color-deep-lime);
+  box-shadow: 0 0 5px rgb(184 255 46 / 0.5);
+}
+
+/* ---------- Hover layer (fine pointers): a drawn underline for text links ---------- */
+@utility link-draw {
+  background-image: linear-gradient(currentColor, currentColor);
+  background-repeat: no-repeat;
+  background-size: 0% 1px;
+  background-position: left 100%;
+  transition: background-size 150ms var(--ease-out-cubic);
+  &:where([dir='rtl'], [dir='rtl'] *) {
+    background-position: right 100%;
+  }
+  @media (hover: hover) {
+    &:hover {
+      background-size: 100% 1px;
+      transition-duration: 150ms;
+    }
+  }
+  &:focus-visible {
+    background-size: 100% 1px;
+  }
+}
+
+/* ---------- Images: never an empty frame. A static wire-pattern skeleton until the picture has
+   loaded, then a short fade (components/ui/Img.tsx). ---------- */
+@utility skeleton {
+  background-color: var(--color-base-0);
+  background-image:
+    linear-gradient(var(--color-edge) 1px, transparent 1px),
+    linear-gradient(90deg, var(--color-edge) 1px, transparent 1px);
+  background-size: 18px 18px;
+  background-position: -1px -1px;
+}
+.img-fade {
+  opacity: 0;
+  transition:
+    opacity 320ms var(--ease-out-cubic),
+    transform 600ms var(--ease-out-cubic);
+}
+.img-fade[data-loaded] {
   opacity: 1;
-  transform: none;
 }
 
 /* ---------- Keyframes used by effects ---------- */
@@ -329,6 +502,573 @@ html[data-intro='playing'] [data-intro-hide] {
   transform: translateY(24px);
 }
 
+/* ---------- Hero entrance (Hero.tsx), once, as the intro hands over: the name rises out of its
+   word masks (700ms, 80ms apart), then the title, the line and the actions fade up 12px. Panels (and
+   the About teaser, the page's largest text block) stand from the first paint: no LCP delay.
+   Keyed off html[data-intro] so it starts exactly when the content fades in; at rest otherwise. */
+.hero-rise {
+  display: inline-block;
+  overflow: clip;
+  overflow-clip-margin: 0.04em;
+  padding-block: 0.06em 0.12em;
+  margin-block: -0.06em -0.12em;
+  vertical-align: top;
+}
+.hero-rise > span {
+  display: inline-block;
+  transition: transform 700ms var(--ease-enter) calc(80ms * var(--i, 0) + 60ms);
+}
+.hero-fade {
+  transition:
+    opacity 480ms var(--ease-enter) calc(240ms + 60ms * var(--i, 0)),
+    transform 480ms var(--ease-enter) calc(240ms + 60ms * var(--i, 0));
+}
+html[data-intro='playing'] .hero-rise > span {
+  transform: translateY(112%);
+  transition: none;
+}
+html[data-intro='playing'] .hero-fade {
+  opacity: 0;
+  transform: translateY(12px);
+  transition: none;
+}
+
+/* ---------- Section build-ins (lib/buildIn.ts) ----------
+   Each unit (a .panel, or a loose heading tagged data-bi-unit) builds on its own when it comes on
+   screen. ready: the skeleton (panel shell with placeholder bars, content hidden); run: the section's
+   own build; done (or no state at all: no JS, reduced motion): plain. --bi = the unit's place among
+   the units starting together (160ms apart); --bc per list item, --bk per direct child (line).
+   The skeleton holds ~450ms so it is seen. Transforms, opacity and clip-path only; every animation
+   ends where the content already is. */
+[data-bu] {
+  --bd: calc(var(--bi, 0) * 160ms);
+}
+/* A piece mid-build moves (transforms) and must never be the browser's scroll anchor: Chrome would
+   "correct" the scroll by the build's own travel (e.g. a heading rising 14px moved a landing). */
+[data-bu='ready'],
+[data-bu='run'] {
+  overflow-anchor: none;
+}
+.panel[data-bu] {
+  position: relative;
+}
+[data-bu='ready'] > *,
+[data-build][data-bline='ready'] [data-bi-line] {
+  opacity: 0;
+}
+[data-bu='ready']:not(.panel) {
+  opacity: 0;
+}
+/* The skeleton: a heading bar and body lines, in the grid-skeleton tone, gently pulsing. */
+.panel[data-bu='ready']::before,
+.panel[data-bu='run']::before {
+  content: '';
+  position: absolute;
+  inset: 1.5rem;
+  pointer-events: none;
+  background:
+    linear-gradient(var(--color-edge-strong), var(--color-edge-strong)) 0 0 / 42% 0.9rem no-repeat,
+    repeating-linear-gradient(to bottom, var(--color-edge) 0 0.55rem, transparent 0.55rem 1.4rem) 0 2.2rem /
+      86% calc(100% - 2.2rem) no-repeat;
+  border-radius: var(--radius-sm);
+}
+.panel[data-bu='ready']::before {
+  animation: bi-pulse 1.1s ease-in-out infinite alternate;
+}
+[dir='rtl'] .panel[data-bu]::before {
+  background-position:
+    100% 0,
+    100% 2.2rem;
+}
+.panel[data-bu='run']::before {
+  animation: bi-out 520ms var(--ease-enter) calc(var(--bd) + 450ms) both;
+}
+/* Loose headings: rise in after the skeleton beat. */
+[data-bu='run']:not(.panel) {
+  animation: bi-rise 700ms var(--ease-enter) calc(var(--bd) + 150ms) both;
+}
+
+/* About: "decode": the bars turn into text line by line, each line wiped in from the start edge
+   behind a neon caret. */
+[data-build='decode'] .panel[data-bu='run'] > * {
+  position: relative;
+  animation: bi-wipe 720ms cubic-bezier(0.65, 0, 0.35, 1) calc(var(--bd) + 450ms + var(--bk, 0) * 130ms) both;
+}
+[data-build='decode'] .panel[data-bu='run'] > *::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent 0 97%, var(--color-neon) 97% 100%);
+  transform-origin: left center;
+  animation: bi-caret 720ms cubic-bezier(0.65, 0, 0.35, 1) calc(var(--bd) + 450ms + var(--bk, 0) * 130ms) both;
+}
+[dir='rtl'] [data-build='decode'] .panel[data-bu='run'] > * {
+  animation-name: bi-wipe-rtl;
+}
+[dir='rtl'] [data-build='decode'] .panel[data-bu='run'] > *::after {
+  background: linear-gradient(270deg, transparent 0 97%, var(--color-neon) 97% 100%);
+  transform-origin: right center;
+}
+
+/* Skills: "loading": the panel comes up, then a neon fill runs through its chips like a progress
+   bar and each label lights as the fill passes. */
+[data-build='load'] .panel[data-bu='run'] > * {
+  animation: bi-rise 560ms var(--ease-enter) calc(var(--bd) + 420ms) both;
+}
+[data-build='load'] .panel[data-bu='run'] li {
+  position: relative;
+  overflow: hidden;
+  animation: bi-fade 420ms ease-out calc(var(--bd) + 760ms + var(--bc, 0) * 70ms) both;
+}
+[data-build='load'] .panel[data-bu='run'] li::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--color-neon);
+  transform-origin: left center;
+  animation: bi-fill 560ms var(--ease-enter) calc(var(--bd) + 640ms + var(--bc, 0) * 70ms) both;
+}
+[dir='rtl'] [data-build='load'] .panel[data-bu='run'] li::after {
+  transform-origin: right center;
+}
+
+/* Projects: "deal": the card shell waits as a ghost, then the card is laid down from just above,
+   settling out of a small tilt; its content comes in as it lands. */
+[data-build='deal'] .panel[data-bu='ready'] {
+  opacity: 0.4;
+}
+[data-build='deal'] .panel[data-bu='run'] {
+  animation: bi-deal 900ms var(--ease-enter) calc(var(--bd) + 380ms) both;
+}
+[data-build='deal'] .panel[data-bu='run'] > * {
+  animation: bi-fade 600ms ease-out calc(var(--bd) + 900ms) both;
+}
+
+/* Approach (hidden for now): "stack": cards rise and settle as if stacked. */
+[data-build='stack'] .panel[data-bu='run'] {
+  animation: bi-stack 820ms var(--ease-enter) calc(var(--bd) + 380ms) both;
+}
+[data-build='stack'] .panel[data-bu='run'] > * {
+  animation: bi-fade 520ms ease-out calc(var(--bd) + 780ms) both;
+}
+
+/* Experience: "timeline": a neon line draws down the start edge; each entry drops onto it as the
+   line reaches it. */
+[data-build='timeline'][data-bline='run'] [data-bi-line] {
+  transform-origin: top;
+  animation: bi-line 1800ms var(--ease-enter) 150ms both;
+}
+[data-build='timeline'] .panel[data-bu='run'] > * {
+  animation: bi-drop 720ms var(--ease-enter) calc(var(--bd) + 460ms) both;
+}
+
+/* Contact: "power on": the tiles and the CV panel switch on like neon (one dip, then steady; one
+   flash per light, far under 3 / s). */
+[data-build='power'] .panel[data-bu='run'] > * {
+  animation: bi-power 900ms linear calc(var(--bd) + 420ms) both;
+}
+
+/* Footer: "FIN": the closing packet slides in like a received packet; its LED bytes blink on. */
+[data-build='fin'] .panel[data-bu='run'] > * {
+  animation: bi-slide 760ms var(--ease-enter) calc(var(--bd) + 420ms) both;
+}
+[dir='rtl'] [data-build='fin'] .panel[data-bu='run'] > * {
+  animation-name: bi-slide-rtl;
+}
+[data-build='fin'] .panel[data-bu='run'] .packet-bytes i {
+  animation: bi-power 520ms linear calc(var(--bd) + 900ms + var(--i, 0) * 140ms) both;
+}
+[data-build='fin'] .packet-bytes i:nth-child(2) {
+  --i: 1;
+}
+[data-build='fin'] .packet-bytes i:nth-child(3) {
+  --i: 2;
+}
+
+/* Hero: "handshake" (extends the entrance): the header's three LED bytes blink on in turn as the
+   content hands over from the intro. */
+html[data-intro='done'] #home .packet-bytes i {
+  animation: bi-power 520ms linear calc(var(--i, 0) * 120ms + 80ms) both;
+}
+#home .packet-bytes i:nth-child(2) {
+  --i: 1;
+}
+#home .packet-bytes i:nth-child(3) {
+  --i: 2;
+}
+
+@keyframes bi-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes bi-pulse {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.55;
+  }
+}
+@keyframes bi-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes bi-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+@keyframes bi-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-16px);
+  }
+}
+@keyframes bi-deal {
+  from {
+    opacity: 0.4;
+    transform: translateY(-26px) rotate(1.8deg);
+  }
+}
+@keyframes bi-stack {
+  from {
+    opacity: 0;
+    transform: translateY(26px) scale(0.96);
+  }
+}
+@keyframes bi-slide {
+  from {
+    opacity: 0;
+    transform: translateX(-40px);
+  }
+}
+@keyframes bi-slide-rtl {
+  from {
+    opacity: 0;
+    transform: translateX(40px);
+  }
+}
+@keyframes bi-wipe {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+@keyframes bi-wipe-rtl {
+  from {
+    clip-path: inset(0 0 0 100%);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+@keyframes bi-caret {
+  0% {
+    opacity: 1;
+    transform: scaleX(0);
+  }
+  85% {
+    opacity: 1;
+    transform: scaleX(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scaleX(1);
+  }
+}
+@keyframes bi-fill {
+  0% {
+    opacity: 0.32;
+    transform: scaleX(0);
+  }
+  60% {
+    opacity: 0.32;
+    transform: scaleX(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scaleX(1);
+  }
+}
+@keyframes bi-line {
+  0% {
+    opacity: 0.9;
+    transform: scaleY(0);
+  }
+  75% {
+    opacity: 0.9;
+    transform: scaleY(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scaleY(1);
+  }
+}
+@keyframes bi-power {
+  0% {
+    opacity: 0;
+  }
+  30% {
+    opacity: 0.75;
+  }
+  45% {
+    opacity: 0.3;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+/* ---------- Pak TV (components/ui/Lightbox.tsx): full-size images on Pak's face ---------- */
+.tv-dialog {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  overflow: hidden;
+  color: var(--color-fg);
+}
+.tv-dialog::backdrop {
+  background: rgb(5 5 7 / 0);
+  transition: background-color 600ms ease-out;
+}
+.tv-dialog[data-state='opening']::backdrop,
+.tv-dialog[data-state='on']::backdrop {
+  background: rgb(5 5 7 / 0.78);
+}
+.tv-stage {
+  position: relative;
+  height: 100%;
+  pointer-events: none;
+}
+.tv-head {
+  position: absolute;
+  pointer-events: auto;
+  will-change: transform;
+  background: var(--color-night-950);
+}
+.tv-antenna {
+  position: absolute;
+  max-width: none;
+  user-select: none;
+  pointer-events: none;
+}
+/* The screen: everything inside the LED edge; the reel is clipped to it. */
+.tv-screen {
+  position: absolute;
+  overflow: hidden;
+}
+.tv-track {
+  position: absolute;
+  inset: 0;
+  transition-property: transform;
+  transition-timing-function: cubic-bezier(0.65, 0, 0.35, 1);
+}
+.tv-slide {
+  position: absolute;
+  left: 0;
+  overflow: hidden;
+  background: var(--color-night-950);
+  opacity: 0.35;
+  filter: saturate(0.5);
+  transition:
+    opacity 300ms ease-out,
+    filter 300ms ease-out;
+}
+.tv-slide[data-current] {
+  opacity: 1;
+  filter: none;
+}
+.tv-slide[data-lit] {
+  opacity: 0.7;
+  filter: none;
+}
+/* Zoom (click, Ctrl / ⌘ + wheel, drag to pan): one transform on the current picture's layer. */
+.tv-zoom {
+  position: absolute;
+  inset: 0;
+  transform-origin: 0 0;
+  will-change: transform;
+  touch-action: pinch-zoom;
+}
+.tv-screen[data-zoomed] .tv-slide:not([data-current]) {
+  opacity: 0;
+}
+.tv-zoom.is-anim {
+  transition: transform 280ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.tv-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.tv-img[data-fit='cover'] {
+  object-fit: cover;
+}
+/* The LED edge: a thin white-hot cyan line with its halo, drawn over the picture's rim. */
+.tv-edge {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  box-shadow:
+    0 0 0 calc(var(--k) * 0.45) var(--color-core-cyan),
+    0 0 calc(var(--k) * 1.4) calc(var(--k) * 0.5) rgb(0 240 255 / 0.55),
+    0 0 calc(var(--k) * 6) rgb(0 240 255 / 0.25),
+    inset 0 0 calc(var(--k) * 1.2) rgb(0 240 255 / 0.35);
+}
+/* The three LED bytes on the top edge: white-hot cores with a soft halo. */
+.tv-bytes {
+  position: absolute;
+  left: 50%;
+  display: flex;
+  translate: -50% -50%;
+  pointer-events: none;
+}
+.tv-bytes i {
+  border-radius: 9999px;
+}
+.tv-bytes i[data-c='cyan'] {
+  background: var(--color-core-cyan);
+  box-shadow: 0 0 10px var(--color-halo-cyan);
+}
+.tv-bytes i[data-c='pink'] {
+  background: var(--color-core-pink);
+  box-shadow: 0 0 10px var(--color-halo-pink);
+}
+.tv-bytes i[data-c='lime'] {
+  background: var(--color-core-lime);
+  box-shadow: 0 0 10px var(--color-halo-lime);
+}
+.tv-peek {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  cursor: pointer;
+  background: transparent;
+}
+.tv-peek:focus-visible {
+  outline: 2px solid var(--color-neon);
+  outline-offset: -4px;
+}
+/* The buttons on the head: graphite knobs with a cyan rim; pressing sinks them in. */
+.tv-btn {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  translate: -50% -50%;
+  border-radius: 9999px;
+  border: 1px solid rgb(179 250 255 / 0.55);
+  background: radial-gradient(circle at 35% 30%, var(--color-tv-knob-hi), var(--color-tv-knob) 70%);
+  color: var(--color-neon);
+  box-shadow:
+    0 3px 0 var(--color-tv-knob-lip),
+    0 6px 14px rgb(0 0 0 / 0.5),
+    0 0 12px rgb(0 240 255 / 0.25);
+  transition:
+    transform 140ms ease-out,
+    box-shadow 140ms ease-out;
+}
+.tv-btn svg {
+  width: 52%;
+  height: 52%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.tv-btn svg .fill {
+  fill: currentColor;
+}
+.tv-btn:hover {
+  color: var(--color-neon-soft);
+  box-shadow:
+    0 3px 0 var(--color-tv-knob-lip),
+    0 6px 14px rgb(0 0 0 / 0.5),
+    0 0 18px rgb(0 240 255 / 0.5);
+}
+.tv-btn:active,
+.tv-btn[data-pressed] {
+  transform: translateY(3px) scale(0.96);
+  box-shadow:
+    0 0 0 var(--color-tv-knob-lip),
+    inset 0 2px 5px rgb(0 0 0 / 0.7),
+    0 0 8px rgb(0 240 255 / 0.2);
+  transition-duration: 90ms;
+}
+.tv-btn:focus-visible {
+  outline: 2px solid var(--color-neon);
+  outline-offset: 3px;
+}
+.tv-caption {
+  position: absolute;
+  bottom: 1.25rem;
+  left: 50%;
+  translate: -50% 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  column-gap: 0.75rem;
+  width: max-content;
+  max-width: min(90vw, 60ch);
+  text-align: center;
+  font-size: var(--text-mono);
+  color: var(--color-fg-2);
+  pointer-events: auto;
+}
+.tv-dialog[data-state='opening'] .tv-caption,
+.tv-dialog[data-state='closing'] .tv-caption {
+  opacity: 0;
+}
+.tv-caption {
+  transition: opacity 250ms ease-out;
+}
+
+/* ---------- 404: the lost packet's neon "?" (Tilt Neon tube, hot-pink halo), drifting a little ---------- */
+.lost-mark {
+  position: absolute;
+  inset-inline-end: 14%;
+  top: -4%;
+  z-index: 1;
+  font-family: var(--font-neon);
+  font-size: clamp(3.5rem, 9vw, 5.5rem);
+  line-height: 1;
+  color: var(--color-core-pink);
+  text-shadow:
+    0 0 4px rgb(255 213 231 / 0.9),
+    0 0 22px rgb(255 46 136 / 0.65);
+  animation: lost-drift 3.6s ease-in-out infinite;
+}
+@keyframes lost-drift {
+  0%,
+  100% {
+    transform: translateY(0) rotate(8deg);
+  }
+  50% {
+    transform: translateY(-10px) rotate(14deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lost-mark {
+    animation: none;
+    transform: rotate(10deg);
+  }
+}
+
 /* Debug only (?debug → "hide content"): look at the story without the panels on top. */
 html[data-story-only] [data-intro-hide] {
   opacity: 0 !important;
@@ -336,58 +1076,82 @@ html[data-story-only] [data-intro-hide] {
 }
 
 /* ------------------------------------------------------------------ scrollbar
-   The page scrollbar as a white-hot neon tube (a near-white core inside a faint cyan halo) on the
-   section's dark track; slightly brighter on hover and while dragging. The native scrollbar stays in
-   charge (dragging emits native scroll events, which Lenis follows). Only for fine pointers: touch
-   browsers use overlay scrollbars that can't be styled. Chrome ignores ::-webkit-scrollbar once
-   scrollbar-color is set, so the standard properties are for engines without it (Firefox). */
+   The page scrollbar is drawn by the page (components/interaction/NeonScrollbar.tsx) so the custom
+   cursor draws over it and the point under the pointer can darken: a white-hot neon thumb (a
+   near-white core inside a faint cyan halo) on the section's dark track, brighter on hover and while
+   dragging. Fine pointers only: the native bar is hidden there; touch keeps its overlay bar. */
 @media (hover: hover) and (pointer: fine) {
-  @supports not selector(::-webkit-scrollbar) {
-    html {
-      scrollbar-width: thin;
-      scrollbar-color: var(--sb-thumb) var(--sb-track);
-    }
+  html {
+    scrollbar-width: none;
   }
   ::-webkit-scrollbar {
-    width: 12px;
-    height: 12px;
+    display: none;
   }
-  ::-webkit-scrollbar-track,
-  ::-webkit-scrollbar-corner {
-    background: var(--sb-track);
-  }
-  ::-webkit-scrollbar-thumb {
-    border: 2px solid transparent;
-    border-radius: 999px;
-    background-clip: padding-box;
-    background-image: linear-gradient(
-      90deg,
-      var(--sb-halo),
-      var(--sb-core) 34%,
-      var(--sb-core) 66%,
-      var(--sb-halo)
-    );
-    box-shadow: inset 0 0 0 1px var(--sb-edge);
-  }
-  ::-webkit-scrollbar-thumb:hover {
-    background-image: linear-gradient(
-      90deg,
-      var(--sb-halo-hi),
-      var(--sb-core-hi) 30%,
-      var(--sb-core-hi) 70%,
-      var(--sb-halo-hi)
-    );
-  }
-  ::-webkit-scrollbar-thumb:active {
-    background-image: linear-gradient(
-      90deg,
-      var(--sb-halo-hi),
-      var(--sb-core-hi) 24%,
-      var(--sb-core-hi) 76%,
-      var(--sb-halo-hi)
-    );
-    box-shadow:
-      inset 0 0 0 1px var(--sb-edge),
-      inset 0 0 6px var(--sb-halo-hi);
-  }
+}
+.sb {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: var(--z-scrollbar);
+  width: 12px;
+  overflow: hidden;
+  background: var(--sb-track);
+  touch-action: none;
+  user-select: none;
+}
+.sb[data-empty] {
+  display: none;
+}
+.sb-thumb {
+  position: absolute;
+  top: 0;
+  left: 2px;
+  right: 2px;
+  border-radius: 999px;
+  background-image: linear-gradient(
+    90deg,
+    var(--sb-halo),
+    var(--sb-core) 34%,
+    var(--sb-core) 66%,
+    var(--sb-halo)
+  );
+  box-shadow: inset 0 0 0 1px var(--sb-edge);
+  will-change: transform;
+}
+.sb[data-spot='hover'] .sb-thumb {
+  background-image: linear-gradient(
+    90deg,
+    var(--sb-halo-hi),
+    var(--sb-core-hi) 30%,
+    var(--sb-core-hi) 70%,
+    var(--sb-halo-hi)
+  );
+}
+.sb[data-drag] .sb-thumb {
+  background-image: linear-gradient(
+    90deg,
+    var(--sb-halo-hi),
+    var(--sb-core-hi) 24%,
+    var(--sb-core-hi) 76%,
+    var(--sb-halo-hi)
+  );
+  box-shadow:
+    inset 0 0 0 1px var(--sb-edge),
+    inset 0 0 6px var(--sb-halo-hi);
+}
+/* The dark pool under the pointer (or on the held point while dragging). */
+.sb-spot {
+  position: absolute;
+  top: -26px;
+  left: 0;
+  width: 100%;
+  height: 52px;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(closest-side, var(--sb-spot) 45%, transparent);
+  transition: opacity 160ms ease-out;
+}
+.sb:not([data-spot='none']) .sb-spot {
+  opacity: 1;
 }

@@ -34,7 +34,7 @@ export function CvDownloadButton({ label, className = '' }: { label: string; cla
       download={links.cvDownloadName}
       onClick={onClick}
       aria-live="polite"
-      className={`inline-flex min-h-12 min-w-48 items-center justify-center gap-2.5 rounded-md border px-6 font-display text-body font-semibold transition-colors duration-300 ${
+      className={`inline-flex min-h-12 min-w-48 items-center justify-center gap-2.5 rounded-md border px-6 font-body text-body font-semibold transition-[background-color,border-color,color,transform] duration-150 ease-out-cubic hover:-translate-y-px active:translate-y-px active:scale-[0.985] active:duration-[90ms] ${
         phase === 'done'
           ? 'border-good text-good'
           : 'border-neon/60 bg-base-1/50 text-neon hover:border-neon hover:bg-neon/10'

@@ -519,8 +519,17 @@ const PAUSE_IDLES = () => {
     return tw.length;
   };
 };
+/** The gravity-grid ground never gets a 2D context, so its engine never starts (no JS, no paint). */
+const NO_GROUND = () => {
+  const getContext = HTMLCanvasElement.prototype.getContext;
+  HTMLCanvasElement.prototype.getContext = function (type, opts) {
+    return this.hasAttribute('data-ground') ? null : getContext.call(this, type, opts);
+  };
+};
+// ABLATE_ONLY=base,no-ground runs a subset (comma-separated variant names).
 const VARIANTS = [
   ['base', {}],
+  ['no-ground', { script: NO_GROUND }],
   ['no-backdrop', { css: '*{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}' }],
   ['no-grain', { css: '.grain{display:none!important}' }],
   ['no-card-glow', { css: '.panel,[class*="shadow"]{box-shadow:none!important}' }],
@@ -534,7 +543,8 @@ const VARIANTS = [
 if (run('ablate')) {
   const rows = [];
   for (const rate of (process.env.ABLATE_RATES ?? '1,6').split(',').map(Number)) {
-    for (const [name, opt] of VARIANTS) {
+    const only = process.env.ABLATE_ONLY?.split(',');
+    for (const [name, opt] of VARIANTS.filter(([n]) => !only || only.includes(n))) {
       const { ctx, page } = await open({ rate, ...opt });
       if (opt.pause) console.log('paused idles:', await page.evaluate(() => window.__pauseIdles()));
       const L = await landings(page);

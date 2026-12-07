@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { visibleSections } from '../content/sections';
 import type { SectionId } from '../content/types';
+import { layoutTop } from '../lib/layoutTop';
 import { currentScroll } from '../lib/smoothScroll';
 
 /**
@@ -42,13 +43,13 @@ export const latencyMs = (progress: number) => Math.round(12 + progress * 1368);
  */
 let layout: { max: number; vh: number; tops: [SectionId, number][] } | null = null;
 function readLayout() {
-  const y = window.scrollY;
   layout = {
     max: Math.max(0, document.documentElement.scrollHeight - window.innerHeight),
     vh: window.innerHeight,
+    // Layout positions (lib/layoutTop.ts): the intro's slide-in transform never leaks in.
     tops: visibleSections.flatMap((s) => {
       const el = document.getElementById(s.id);
-      return el ? [[s.id, el.getBoundingClientRect().top + y] as [SectionId, number]] : [];
+      return el ? [[s.id, layoutTop(el)] as [SectionId, number]] : [];
     }),
   };
   return layout;

@@ -9,6 +9,7 @@ import { armDebug, ARM_LIMITS, solveArmsNow } from './lib/armSolver';
 import { bakeStats } from './lib/baked';
 import { activeScene } from './lib/sceneWindow';
 import { flightRegistry } from './lib/swervePath';
+import { YAWS, yawVars } from './pak/sprites';
 import { scenes } from './scenes';
 import { useStoryProgress } from './useStoryProgress';
 
@@ -52,6 +53,14 @@ export default function DebugOverlay() {
       gsap,
       journey: journeyDebug,
       flights: flightRegistry,
+      // Pak's placement at turn-angle index i (the face / cap checks).
+      pakPlacement: (i: number) => {
+        const m = (t: string) => t.slice(7, -1).split(',').map(Number);
+        const v = yawVars(YAWS[i] ?? 0);
+        const f = m(v.face.attr.transform);
+        const c = m(v.cap.attr.transform);
+        return { scaleX: f[0], faceX: f[4], capX: c[4] };
+      },
       frame: currentFrame,
       safeRange,
       lenis: getLenis,
@@ -112,7 +121,7 @@ export default function DebugOverlay() {
       data-interactive
       data-lenis-prevent
       data-story-debug
-      className="fixed start-3 bottom-3 z-terminal w-72 rounded-md border border-warm/60 bg-base-0/95 p-4 font-mono text-mono text-fg shadow-panel"
+      className="fixed start-3 bottom-3 z-debug w-72 rounded-md border border-warm/60 bg-base-0/95 p-4 font-mono text-mono text-fg shadow-panel"
     >
       <p className="label-mono text-warm">story debug</p>
       <p className="mt-2 tabular-nums">

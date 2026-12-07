@@ -1,6 +1,5 @@
 import type { CSSProperties } from 'react';
 import type { Tone } from '../config';
-import { H, W } from '../world';
 
 const stop = (color: string, opacity: number): CSSProperties => ({
   stopColor: `var(--color-${color})`,
@@ -143,20 +142,12 @@ export function StoryDefs() {
   );
 }
 
-/** Screen-fixed base behind everything (tone 0; the scene washes paint each floor's own tone). */
-export function Backdrop() {
-  return <rect id="story-backdrop" x={-W} y={-H} width={W * 3} height={H * 3} className="fill-base-0" />;
-}
-
 /**
- * A scene's base tone (STORY.md "Color system": floors alternate black / grey, sugar white / darker
- * grey). The bg layers fade by camera distance, so adjacent tones blend softly as the camera pans
- * between floors: no hard line. (The deep dark edges are a screen-fixed vignette over the stage.)
+ * A scene's base tone marker (STORY.md "Color system": floors alternate black / grey, sugar white /
+ * darker grey). The tone itself is painted by the gravity-grid ground BELOW the stage
+ * (components/layout/groundEngine.ts), split behind the opaque slab between two floors, so the walls
+ * are transparent and show the grid. The marker stays for the checks (toneOrder).
  */
 export function ToneWash({ tone }: { tone: Tone }) {
-  return (
-    <g data-tone-wash={tone}>
-      <rect x={-2600} y={-500} width={7200} height={2100} className={tone ? 'fill-base-1' : 'fill-base-0'} />
-    </g>
-  );
+  return <g data-tone-wash={tone} />;
 }

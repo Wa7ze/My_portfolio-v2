@@ -12,7 +12,19 @@ export const RIG = {
   fore: 84,
   thigh: 118,
   shin: 112,
+  /**
+   * The spine in two segments (STORY.md "FULL BODY RIG": pelvis > lower spine > upper spine > neck).
+   * A pose's `lean` is split: the lower spine (stomach) bends `lower` of it at the hip, the upper spine
+   * (chest, shoulders, neck) the rest about `mid`, so the stomach compresses when the body leans.
+   */
+  spine: { mid: { x: 2, y: -88 }, lower: 0.4 },
 } as const;
+
+/** Rotations of the two spine segments for a pose's total lean (lower at the hip, upper at mid-spine). */
+export const spineRotations = (lean: number): [number, number] => [
+  lean * RIG.spine.lower,
+  lean * (1 - RIG.spine.lower),
+];
 
 /**
  * Outfits (STORY.md "Characters"): the client (shirt, tie, trousers), the ops person (plain casual),

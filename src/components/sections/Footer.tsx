@@ -7,7 +7,7 @@ import { goToSection } from '../../lib/navigation';
 import { useLocale } from '../../state/locale';
 import { useScrollState } from '../../state/scrollStore';
 import { NetButton, ok } from '../ui/NetButton';
-import { Eyebrow } from '../ui/Panel';
+import { PacketHead, WireTag } from '../ui/Panel';
 
 const ROW_START_MS = [500, 880, 1260, 1640];
 const CARD_START_MS = 2100;
@@ -55,33 +55,37 @@ export function Footer() {
       className="relative px-5 pt-20 pb-16 outline-none sm:px-8 md:pt-28"
     >
       <div className="@container story-col">
-        <Eyebrow>{wire.eyebrows.footer}</Eyebrow>
-        <div className="max-w-xl panel p-6 sm:p-8" dir="ltr" aria-hidden="true">
-          <div className="flex justify-between label-mono text-fg-3">
-            <span>{wire.teardown.client}</span>
-            <span>{wire.teardown.server}</span>
-          </div>
-          <div className="relative mt-3">
-            <span className="absolute inset-y-0 start-0 w-px bg-edge-strong" />
-            <span className="absolute inset-y-0 end-0 w-px bg-edge-strong" />
-            {wire.teardown.rows.map((row, i) => {
-              const toRight = row.endsWith('→');
-              const v = rowT(i);
-              return (
-                <div
-                  key={row}
-                  className={`flex h-9 items-center ${toRight ? 'justify-start' : 'justify-end'}`}
-                >
+        <div className="max-w-xl panel" dir="ltr" aria-hidden="true">
+          <PacketHead>
+            <WireTag>{wire.eyebrows.footer}</WireTag>
+          </PacketHead>
+          <div className="p-6 sm:p-8">
+            <div className="flex justify-between label-mono text-fg-3">
+              <span>{wire.teardown.client}</span>
+              <span>{wire.teardown.server}</span>
+            </div>
+            <div className="relative mt-3">
+              <span className="absolute inset-y-0 start-0 w-px bg-edge-strong" />
+              <span className="absolute inset-y-0 end-0 w-px bg-edge-strong" />
+              {wire.teardown.rows.map((row, i) => {
+                const toRight = row.endsWith('→');
+                const v = rowT(i);
+                return (
                   <div
-                    className={`flex items-center gap-2 overflow-hidden ${toRight ? 'flex-row' : 'flex-row-reverse'}`}
-                    style={{ width: `${easeOut(v) * 100}%`, opacity: v }}
+                    key={row}
+                    className={`flex h-9 items-center ${toRight ? 'justify-start' : 'justify-end'}`}
                   >
-                    <span className="h-px flex-1 bg-good/60" />
-                    <span className="shrink-0 px-1 font-mono text-mono text-good">{row}</span>
+                    <div
+                      className={`flex items-center gap-2 overflow-hidden ${toRight ? 'flex-row' : 'flex-row-reverse'}`}
+                      style={{ width: `${easeOut(v) * 100}%`, opacity: v }}
+                    >
+                      <span className="h-px flex-1 bg-good/60" />
+                      <span className="shrink-0 px-1 font-mono text-mono text-good">{row}</span>
+                    </div>
                   </div>
-                </div>
-              );
-            })}
+                );
+              })}
+            </div>
           </div>
         </div>
 
@@ -93,7 +97,9 @@ export function Footer() {
             visibility: cardT > 0 ? 'visible' : 'hidden',
           }}
         >
-          <p className="font-display text-h2 font-semibold text-fg">{wire.teardown.closedTitle}</p>
+          <p className="font-display text-h2 font-medium tracking-[-0.02em] text-fg">
+            {wire.teardown.closedTitle}
+          </p>
           <p className="mt-2 text-body text-fg-2">{wire.teardown.closedBody}</p>
           <NetButton
             className="mt-6"

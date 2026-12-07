@@ -12,13 +12,14 @@ export type ImageKey = string;
 export interface Project {
   slug: string;
   title: string;
-  summary: string;
+  summary: Localized<string>;
   tags: string[];
-  githubUrl: string;
+  /** Absent when there is no public repository (the card then shows no GitHub link). */
+  githubUrl?: string;
   /** Cover image (shown on the card). */
   cover: ImageKey;
   gallery: ImageKey[];
-  overview: string;
+  overview: Localized<string>;
 }
 
 export interface Certificate {

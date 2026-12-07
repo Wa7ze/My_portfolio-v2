@@ -8,3 +8,8 @@ CONTENT_INVENTORY.md
 
 # User-owned story spec: never reformat (see CLAUDE.md)
 STORY.md
+# Generated 3D factory (404 page)
+src/pak3d/pakModel.ts
+.img2threejs/
+src/pak3d/sprites.json
+src/story/baked/manifest.json

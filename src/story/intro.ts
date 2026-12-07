@@ -1,12 +1,15 @@
-import { gsap } from '../lib/gsap';
+import { setGroundView } from '../lib/ground';
+import { gsap, ScrollTrigger } from '../lib/gsap';
 import { signalIntroDone } from '../lib/introSignal';
 import { getLenis } from '../lib/smoothScroll';
+import { refreshScrollStore } from '../state/scrollStore';
 import { armStateOf } from './lib/armSolver';
 import { signPowerOn } from './parts/neon';
 import { handInit, handTo } from './parts/rig';
 import { CLIENT_BULB } from './parts/rooms';
 import { CLIENT_RIG } from './scenes/s0-idea';
-import { STAGE_IDS } from './world';
+import { currentFrame } from './layout';
+import { FOCAL_CX, FOCAL_CY, STAGE_IDS } from './world';
 
 /**
  * Section 0, part A: the on-load intro (time-based, ~3s; STORY.md).
@@ -41,6 +44,23 @@ export function shouldPlayIntro(): boolean {
   return window.scrollY < 2;
 }
 
+/** The bulb's screen point: the intro zoom's fixed point (its svgOrigin), mapped by the layout frame. */
+function bulbOnScreen(): { x: number; y: number } {
+  const f = currentFrame();
+  if (!f) return { x: window.innerWidth / 2, y: window.innerHeight / 2 };
+  const m = f.rtl ? -1 : 1;
+  return {
+    x: (f.area.x0 + f.area.x1) / 2 + m * f.pxPerUnit * (CLIENT_BULB.x - FOCAL_CX),
+    y: (f.area.y0 + f.area.y1) / 2 + f.pxPerUnit * (CLIENT_BULB.y - FOCAL_CY),
+  };
+}
+
+/** The ground's grid zooms with the room (the walls ARE the grid). */
+function groundZoom(z: number) {
+  const b = bulbOnScreen();
+  setGroundView({ zoom: z, zx: b.x, zy: b.y });
+}
+
 export function createIntro(): Intro {
   const root = document.documentElement;
   // Every band carries an intro-zoom group (StoryStage): they zoom together.
@@ -53,6 +73,9 @@ export function createIntro(): Intro {
   // Initial frame: dark, zoomed in on an unlit bulb (the thinking client just below it), content hidden.
   root.dataset.intro = 'playing';
   gsap.set(zoom, { scale: 2.4, svgOrigin: BULB });
+  groundZoom(2.4);
+  const zoomEl = document.querySelector(zoom);
+  const syncZoom = () => groundZoom(zoomEl ? Number(gsap.getProperty(zoomEl, 'scale')) : 1);
   gsap.set(dark, { opacity: 0.94 });
   gsap.set([lit, glow, halo, SIGN_LIT], { opacity: 0 });
   gsap.set(halo, { scale: 0.3, svgOrigin: BULB });
@@ -66,11 +89,18 @@ export function createIntro(): Intro {
     if (finished) return;
     finished = true;
     root.dataset.intro = 'done';
+    groundZoom(1);
     getLenis()?.start();
     removeListeners();
     signalIntroDone();
-    // Drop the attribute once the content transition is over (no lingering transitions).
-    window.setTimeout(() => delete root.dataset.intro, 900);
+    // Once the content transition is over: drop the attribute (no lingering transitions) and
+    // re-measure what was read while the content sat lower (the page's scroll range, ScrollTrigger's
+    // ranges and ?debug markers, the scroll spy). Section positions themselves come from layout.
+    window.setTimeout(() => {
+      delete root.dataset.intro;
+      ScrollTrigger.refresh();
+      refreshScrollStore();
+    }, 900);
   };
 
   const tl = gsap.timeline({ paused: true, onComplete: finish });
@@ -102,7 +132,7 @@ export function createIntro(): Intro {
   tl
     // Camera zooms out: the bulb floats above the client's head.
     .to(dark, { opacity: 0, duration: 1, ease: 'power2.out' }, 1.35)
-    .to(zoom, { scale: 1, duration: 1.6, ease: 'power3.inOut' }, 1.35)
+    .to(zoom, { scale: 1, duration: 1.6, ease: 'power3.inOut', onUpdate: syncZoom }, 1.35)
     // Content fades/slides in as the zoom finishes (CSS transition on [data-intro-hide]).
     .call(() => void (root.dataset.intro = 'done'), [], 2.55)
     .to({}, { duration: 0.45 }, 2.55);
@@ -136,6 +166,7 @@ export function createIntro(): Intro {
       tl.kill();
       if (!finished) {
         finished = true;
+        groundZoom(1);
         delete root.dataset.intro;
         getLenis()?.start();
         signalIntroDone();

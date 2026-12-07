@@ -1,9 +1,10 @@
 import { useEffect, useRef } from 'react';
+import { topLayer } from '../../lib/topLayer';
 import { gsap } from '../../lib/gsap';
 import { prefersReducedMotion } from '../../lib/motion';
 import { currentScroll } from '../../lib/smoothScroll';
 import { getTier, subscribeTier } from '../../lib/quality';
-import { Ink, isEmptyAt, renderAllInk } from './ink';
+import { Ink, isEmptyAt, renderInk } from './ink';
 
 const INTERACTIVE = 'a, button, [role="button"], summary, label, [data-interactive]';
 const isLight = () => document.documentElement.dataset.theme === 'light';
@@ -26,9 +27,8 @@ const nodeRgb = () => (isLight() ? '0 101 122' : '0 240 255');
  * screen-fixed canvas (pointer-events: none, never blocks a click):
  *  - a glowing cyan node that follows the pointer, and a ring over interactive elements (shrinks
  *    while pressed);
- *  - MOVING: the pointer leaves a faint glowing trail (35% at most; each point 0.25s, then a 0.2s fade);
  *  - DRAWING: press and drag on EMPTY space (not a control, not text) to draw (each point 1.5s, then
- *    a 0.5s fade); the trail is off while any drawing is visible.
+ *    a 0.5s fade). Plain pointer moves leave no trail (user decision 2026-12-05).
  * Ink is stored in PAGE coordinates and drawn at (page − scroll) every frame, so drawings scroll
  * with the content. Rendering runs on gsap.ticker (after Lenis has moved the page, same frame) and
  * only while there is something to draw. Enabled after the first mouse move; disabled for the rest
@@ -41,16 +41,17 @@ export function CustomCursor() {
     const canvas = canvasRef.current;
     if (!canvas || prefersReducedMotion() || !window.matchMedia('(pointer: fine)').matches) return;
     const ctx = canvas.getContext('2d');
-    // Offscreen layer for the moving trail (composited once at its opacity).
-    const layerCanvas = document.createElement('canvas');
-    const layer = layerCanvas.getContext('2d');
-    if (!ctx || !layer) return;
+    if (!ctx) return;
+    // Above everything, the image viewer's modal dialog included (lib/topLayer.ts).
+    const offTop = topLayer(canvas);
 
     const html = document.documentElement;
     const ink = new Ink();
     const color = inkColor;
     let pos: { x: number; y: number } | null = null;
     let hovering = false;
+    /** An element asking for a hint ring (Pak TV's picture: zoom in / out / grab). */
+    let hintEl: HTMLElement | null = null;
     let pressed = false;
     let enabled = false;
     let disabled = false;
@@ -66,10 +67,7 @@ export function CustomCursor() {
       vh = window.innerHeight;
       canvas.width = vw * dpr;
       canvas.height = vh * dpr;
-      layerCanvas.width = vw * dpr;
-      layerCanvas.height = vh * dpr;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      layer.setTransform(dpr, 0, 0, dpr, 0, 0);
       wake();
     };
 
@@ -78,7 +76,7 @@ export function CustomCursor() {
       const alive = ink.prune(now);
       ctx.clearRect(0, 0, vw, vh);
       if (!disabled) {
-        if (alive) renderAllInk(ctx, layer, ink.strokes, now, 0, currentScroll(), vw, vh);
+        if (alive) renderInk(ctx, ink.strokes, now, 0, currentScroll(), vw, vh);
         if (pos) drawNode(pos);
       }
       // Stop when idle: nothing alive and nothing changed since the last frame.
@@ -87,11 +85,27 @@ export function CustomCursor() {
     };
 
     const drawNode = (p: { x: number; y: number }) => {
-      if (hovering) {
+      // The hint is read as it is drawn, so it flips the moment the picture zooms.
+      const hint = hintEl?.isConnected ? hintEl.dataset.cursorHint : undefined;
+      if (hovering || hint) {
         ctx.strokeStyle = `rgb(${nodeRgb()})`;
         ctx.lineWidth = 1.5;
         ctx.beginPath();
-        ctx.arc(p.x, p.y, pressed ? 20 : 28, 0, Math.PI * 2);
+        ctx.arc(p.x, p.y, pressed || hint === 'grab' ? 20 : 28, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      if (hint === 'in' || hint === 'out') {
+        // A small + / − on the ring's upper right: zoom in / out.
+        const cx = p.x + 27;
+        const cy = p.y - 27;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(cx - 6, cy);
+        ctx.lineTo(cx + 6, cy);
+        if (hint === 'in') {
+          ctx.moveTo(cx, cy - 6);
+          ctx.lineTo(cx, cy + 6);
+        }
         ctx.stroke();
       }
       const glow = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, 12);
@@ -137,10 +151,11 @@ export function CustomCursor() {
       }
       pos = { x: e.clientX, y: e.clientY };
       hovering = !!(e.target as Element | null)?.closest(INTERACTIVE);
-      const p = page(e.clientX, e.clientY);
-      const now = performance.now();
-      if (ink.isDrawing()) ink.addDraw(p.x, p.y, now);
-      else ink.addTrail(p.x, p.y, now, color());
+      hintEl = (e.target as Element | null)?.closest?.<HTMLElement>('[data-cursor-hint]') ?? null;
+      if (ink.isDrawing()) {
+        const p = page(e.clientX, e.clientY);
+        ink.addDraw(p.x, p.y, performance.now());
+      }
       wake();
     };
 
@@ -151,7 +166,8 @@ export function CustomCursor() {
 
     const onDown = (e: PointerEvent) => {
       if (e.pointerType !== 'mouse') return disable();
-      // A press on the page scrollbar (outside the layout viewport) drags the scrollbar: no ink.
+      // A press on the page scrollbar (NeonScrollbar, or a native one) drags it: no ink.
+      if ((e.target as Element | null)?.closest?.('[data-scrollbar]')) return;
       if (e.clientX >= document.documentElement.clientWidth) return;
       onMove(e);
       pressed = true;
@@ -159,7 +175,6 @@ export function CustomCursor() {
         // Drawing: no text selection, no native drag. (Clicks and the empty-click ping still fire.)
         e.preventDefault();
         html.dataset.inking = '';
-        ink.endTrail();
         const p = page(e.clientX, e.clientY);
         ink.beginDraw(p.x, p.y, performance.now(), color());
       }
@@ -172,7 +187,6 @@ export function CustomCursor() {
     };
     const onLeave = () => {
       pos = null;
-      ink.endTrail();
       wake();
     };
     // Scrolling while a stroke is held keeps the line going: the pointer is fixed on screen, but
@@ -212,14 +226,17 @@ export function CustomCursor() {
       document.removeEventListener('selectstart', blockSelect);
       document.removeEventListener('dragstart', blockSelect);
       html.removeEventListener('pointerleave', onLeave);
+      offTop();
     };
   }, []);
 
   return (
     <canvas
       ref={canvasRef}
+      data-ink=""
       aria-hidden="true"
-      className="pointer-events-none fixed inset-0 z-cursor size-full"
+      popover="manual"
+      className="pointer-events-none fixed inset-0 z-cursor top-layer size-full"
     />
   );
 }

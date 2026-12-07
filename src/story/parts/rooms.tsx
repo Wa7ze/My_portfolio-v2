@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { gsap } from '../../lib/gsap';
 import { type DeskSlab, headOf, registerArm, type TargetDef } from '../lib/armSolver';
 import type { IdleChannel } from '../lib/idle';
-import { DESK_Y, FLOOR_Y, type Pt } from '../world';
+import { DESK_Y, FLOOR_Y, HEAD_H, type Pt } from '../world';
 import {
   Bulb,
   ChairSide,
@@ -88,6 +88,7 @@ export const clientTargets = (): Record<'N' | 'F', Record<string, TargetDef>> =>
       // TRUE thumbs up at chest height: elbow forward-down, forearm near vertical, the hand (and so
       // the thumb, which points along it) straight up (a = −90).
       thumb: { at: () => ({ x: CLIENT_HIP.x + 86, y: CLIENT_HIP.y - 160, a: -90 }) },
+      thumbScreen: { at: () => ({ x: CLIENT_HIP.x + 196, y: CLIENT_HIP.y - 186, a: -74 }) },
     },
     F: {
       thigh: t.F,
@@ -265,6 +266,15 @@ export const devTargets = (): Record<'N' | 'F', Record<string, TargetDef>> => {
         at: (b) => {
           const c = headOf(b);
           return { x: c.x - 44, y: c.y - 2, a: -112 };
+        },
+        contact: true,
+      },
+      // S2 thinking (STORY.md): the near (right) hand resting ON TOP of the head, in front of it (the
+      // near arm is drawn above the head), fingers lying back over the cap; follows the head point.
+      headTop: {
+        at: (b) => {
+          const c = headOf(b);
+          return { x: c.x - 2, y: c.y - HEAD_H / 2 - 7, a: 176 };
         },
         contact: true,
       },

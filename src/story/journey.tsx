@@ -1,8 +1,11 @@
 import { gsap, MotionPathPlugin } from '../lib/gsap';
-import { clampedCurve, fractionAt, type Curve } from './lib/curve';
+import { setGroundView } from '../lib/ground';
+import { fractionAt, type Curve } from './lib/curve';
+import { curveSampler, flightCurve, guideLine, lineSeed } from './lib/guideLine';
 import { GLIDE } from './lib/glide';
 import { PAK, PakHead, pakIds } from './pak/PakHead';
-import type { HeadPoint, StoryScene } from './scenes/types';
+import { setYaw, yawIds, yawVars } from './pak/sprites';
+import type { HeadPoint, Role, StoryScene } from './scenes/types';
 import { currentFrame, setFrameListener } from './layout';
 import { setActiveScene } from './lib/sceneWindow';
 import { H, PARALLAX, sceneOrigin, STAGE_IDS, type LayerName, type Pt } from './world';
@@ -10,14 +13,14 @@ import { H, PARALLAX, sceneOrigin, STAGE_IDS, type LayerName, type Pt } from './
 /*
  * The journey (STORY.md "Pak's head and the guiding line"): ONE guiding line `<path id="guide-line">`
  * that passes EXACTLY through every head point (the neck spot where the head sits), the ONE head
- * (#pak) which NEVER leaves that line, and the camera (vertical pan).
+ * (#pak), and the camera (vertical pan).
  *
- * Cycle: travelling on the line → decelerate and stop on a body (still on the line) → stay → dip →
- * accelerate off along the line → … The line is a centripetal Catmull-Rom curve: between floors it
- * makes one wide, flowing S across the whole safe width (out to the right edge, back under the
- * content to the left edge, into the next body from the left), so it always passes straight THROUGH
- * a body, never U-turns at one. Its geometry depends on the viewport's safe range, so the story is
- * rebuilt when that range changes (useStoryProgress).
+ * The line is new on every visit (lib/guideLine.ts): it only ever flows DOWN the page, meandering in
+ * broad seeded bends, and ends at the last body. Going down, Pak rides it. Going up, he leaves it and
+ * FLIES a free path of his own (swoops, banking, a little overshoot, now and then a loop) back to the
+ * same neck points. Both paths are functions of the same scrubbed trip progress; how much he flies (w)
+ * follows the direction story time moves in, eased over BLEND seconds, so a switch mid-trip glides
+ * from one path to the other. The travelled line stays lit up to the furthest point reached.
  */
 
 function get<T>(arr: readonly T[], i: number): T {
@@ -26,15 +29,34 @@ function get<T>(arr: readonly T[], i: number): T {
   return v;
 }
 
-/** Max head tilt while travelling (STORY.md: autoRotate with a small max tilt). */
+/** Max head tilt while riding the line; banking while flying goes further. */
 export const MAX_TILT = 12;
+export const FLY_TILT = 25;
+/** How long a direction switch takes to move Pak between the line and his flight (seconds). */
+const BLEND = 0.35;
 
-/** Clamp a path direction to a small head tilt (mirrored when moving leftwards). */
-export function tiltFor(angle: number): number {
-  let a = ((angle + 540) % 360) - 180;
-  if (a > 90) a -= 180;
-  if (a < -90) a += 180;
-  return Math.max(-MAX_TILT, Math.min(MAX_TILT, a));
+/**
+ * Pak's turn (the 3D sprites' yaw, pak/sprites.ts). Docked, he faces the role's resting angle: the
+ * client looks out at the viewer, the ops person and the developer turn toward the server / the main
+ * monitor (screen right in the story frame; RTL mirrors it with the stage). Travelling, he turns
+ * toward where he is heading, stepped to the rendered angles.
+ */
+const REST_YAW: Record<Role, number> = { client: 0, ops: 15, dev: 30 };
+export const restYaw = (s: StoryScene): number => REST_YAW[s.role];
+/** The yaw for a heading (degrees, 0 = heading screen right). */
+export function travelYaw(angle: number): number {
+  const c = Math.cos((angle * Math.PI) / 180);
+  return c > 0.75 ? 30 : c > 0.3 ? 15 : c < -0.75 ? -30 : c < -0.3 ? -15 : 0;
+}
+
+/**
+ * The head's tilt for a path direction (degrees): leaning into the slope, strongest at 45°, level on
+ * a horizontal run and on a vertical one. Continuous in the angle, so a line that turns through the
+ * vertical never snaps the head from one side to the other.
+ */
+export function bankFor(angle: number, max: number): number {
+  const s = Math.sin((2 * angle * Math.PI) / 180);
+  return max * Math.max(-1, Math.min(1, 1.5 * s));
 }
 
 export interface StopInfo {
@@ -50,6 +72,15 @@ export interface JourneyGeometry {
   safe: { min: number; max: number };
   /** `${sceneIndex}:${key}` → stop. */
   stops: Map<string, StopInfo>;
+  /** Pak's free flight per trip (index of the upper scene): u = 0 at its depart stop, 1 at the next dock. */
+  flights: Map<number, Curve>;
+  /** The visit's seed and the attempt that passed validation (lib/guideLine.ts). */
+  seed: number;
+  attempt: number;
+  /** Vertical ranges where the line follows a neck arc (may rise a little there). */
+  arcs: [number, number][];
+  /** Per floor gap: its bend count and opening side (debug, checks). */
+  floors: { bends: number; side: number; tame: boolean }[];
 }
 
 const stopsOf = (s: StoryScene): readonly { key: string; at: HeadPoint }[] =>
@@ -58,94 +89,42 @@ const stopsOf = (s: StoryScene): readonly { key: string; at: HeadPoint }[] =>
 export function journeyGeometry(
   scenes: readonly StoryScene[],
   safe: { min: number; max: number },
+  seed: number = lineSeed(),
 ): JourneyGeometry {
-  const points: Pt[] = [];
-  const fixed = new Set<number>();
-  const keyed: { key: string; idx: number; tilt: number }[] = [];
-
-  /**
-   * A point 70 units before (dir −1) or after (dir +1) `p`, along the direction between `p` and its
-   * neighbouring stop (horizontal when the scene has a single stop).
-   */
-  const along = (p: Pt, other: Pt | null, dir: 1 | -1): Pt => {
-    let dx = 1;
-    let dy = 0;
-    if (other) {
-      const sx = dir === 1 ? p.x - other.x : other.x - p.x;
-      const sy = dir === 1 ? p.y - other.y : other.y - p.y;
-      const len = Math.hypot(sx, sy) || 1;
-      dx = sx / len;
-      dy = sy / len;
-    }
-    return { x: p.x + dir * dx * 70, y: p.y + dir * dy * 70 };
-  };
-  /** Evenly spaced points along a straight run (excluding the start, including the end). */
-  const run = (a: Pt, b: Pt) => {
-    const n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 140));
-    for (let k = 1; k <= n; k++)
-      points.push({ x: a.x + ((b.x - a.x) * k) / n, y: a.y + ((b.y - a.y) * k) / n });
-  };
-  /** A half-circle turn at a horizontal extreme (side +1 = right edge, -1 = left edge). */
-  const turn = (cx: number, cy: number, r: number, side: 1 | -1) => {
-    for (let k = 1; k <= 9; k++) {
-      const phi = (Math.PI * k) / 9;
-      points.push({ x: cx + side * r * Math.sin(phi), y: cy - r * Math.cos(phi) });
-    }
-  };
-
-  scenes.forEach((s, i) => {
-    const oy = sceneOrigin(i);
-    const list = stopsOf(s);
-    const firstPt = { x: get(list, 0).at.x, y: oy + get(list, 0).at.y };
-    if (i === 0) {
-      points.push({ x: safe.min, y: firstPt.y });
-      run({ x: safe.min, y: firstPt.y }, { x: firstPt.x - 70, y: firstPt.y });
-    } else {
-      // Arrive along the first stops' own direction (a neck arc may slope).
-      points.push(along(firstPt, list[1] ? { x: list[1].at.x, y: oy + list[1].at.y } : null, -1));
-    }
-    list.forEach(({ key, at: p }) => {
-      const idx = points.push({ x: p.x, y: oy + p.y }) - 1;
-      fixed.add(idx);
-      keyed.push({ key: `${i}:${key}`, idx, tilt: p.tilt ?? 0 });
-    });
-    const lastAt = get(list, list.length - 1).at;
-    const last = { x: lastAt.x, y: oy + lastAt.y };
-    const prevAt = list[list.length - 2]?.at;
-    // Leave along the last stops' own direction, then level out into the sweep.
-    const exit = along(last, prevAt ? { x: prevAt.x, y: oy + prevAt.y } : null, 1);
-    points.push(exit);
-    const next = scenes[i + 1];
-    if (next) {
-      // A race-track sweep per floor: run right through the body to the right edge, a half-circle
-      // down, a long run back across the whole width (under the content), a half-circle down at the
-      // left edge, and a run into the next body. Radius = drop / 4: wide arcs, no corners.
-      const nl = stopsOf(next);
-      const noy = sceneOrigin(i + 1);
-      const n0 = { x: get(nl, 0).at.x, y: noy + get(nl, 0).at.y };
-      const n1 = nl[1] ? { x: nl[1].at.x, y: noy + nl[1].at.y } : null;
-      // The next scene's arrival point (pushed again, identically, by the next iteration).
-      const entry = along(n0, n1, -1);
-      const y1 = entry.y;
-      const y0 = exit.y + 10;
-      const r = (y1 - y0) / 4;
-      const xr = safe.max - r;
-      const xl = safe.min + r;
-      run({ x: exit.x + 80, y: y0 }, { x: xr, y: y0 });
-      turn(xr, y0 + r, r, 1);
-      run({ x: xr, y: y0 + 2 * r }, { x: xl, y: y0 + 2 * r });
-      turn(xl, y0 + 3 * r, r, -1);
-      run({ x: xl, y: y1 }, { x: entry.x - 90, y: y1 });
-    } else {
-      run({ x: exit.x + 80, y: exit.y + 6 }, { x: Math.min(safe.max, last.x + 340), y: exit.y + 6 });
-    }
-  });
-
-  const curve = clampedCurve(points, safe.min, safe.max, () => true);
+  const line = guideLine(
+    scenes.map((s, i) => {
+      const oy = sceneOrigin(i);
+      return {
+        stops: stopsOf(s).map(({ key, at }) => ({
+          key: `${i}:${key}`,
+          pt: { x: at.x, y: oy + at.y },
+          tilt: at.tilt ?? 0,
+        })),
+      };
+    }),
+    safe,
+    seed,
+  );
   const stops = new Map<string, StopInfo>();
-  for (const k of keyed)
-    stops.set(k.key, { pt: get(points, k.idx), tilt: k.tilt, f: fractionAt(curve, k.idx) });
-  return { curve, safe, stops };
+  for (const k of line.keyed)
+    stops.set(k.key, { pt: get(line.points, k.idx), tilt: k.tilt, f: fractionAt(line.curve, k.idx) });
+  const flights = new Map<number, Curve>();
+  scenes.forEach((s, i) => {
+    if (!scenes[i + 1]) return;
+    const a = stops.get(`${i}:${s.depart ?? 'dock'}`);
+    const b = stops.get(`${i + 1}:dock`);
+    if (a && b) flights.set(i, flightCurve(a.pt, b.pt, safe, line.seed + i * 977));
+  });
+  return {
+    curve: line.curve,
+    safe,
+    stops,
+    flights,
+    seed: line.seed,
+    attempt: line.attempt,
+    arcs: line.arcs,
+    floors: line.floors,
+  };
 }
 
 /** Geometry of the last build, for the ?debug tooling and checks. */
@@ -245,10 +224,19 @@ export function makeCamera(scenes: readonly StoryScene[]): Camera {
     };
   });
   let last = 0;
+  // The gravity-grid ground paints each floor's tone and pans its grid with the walls (lib/ground.ts).
+  setGroundView({ tones: scenes.map((s) => s.tone) });
   const apply = (y: number) => {
     last = y;
-    const ppu = currentFrame()?.pxPerUnit ?? 1;
+    const frame = currentFrame();
+    const ppu = frame?.pxPerUnit ?? 1;
     const dpr = window.devicePixelRatio || 1;
+    // The grid pans with the bg bands, so it gets the camera snapped exactly as they are: the two move
+    // in lockstep, and the ground stops redrawing when the walls stop (a smoothed scroll keeps creeping
+    // by sub-pixel amounts long after the wheel).
+    const bgStep = PARALLAX.bg * ppu * dpr;
+    const camY = bgStep > 0 ? -Math.round(-y * bgStep) / bgStep : y;
+    setGroundView({ camY, ppu, cy: frame ? (frame.area.y0 + frame.area.y1) / 2 : window.innerHeight / 2 });
     for (const b of bands) {
       if (b.k === 0) continue;
       const px = Math.round(-y * b.k * ppu * dpr) / dpr;
@@ -284,12 +272,22 @@ const smooth = (a: number, b: number, x: number) => {
   return t * t * (3 - 2 * t);
 };
 
+const lerpPt = (a: Pt, b: Pt, t: number): Pt => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+
+/** Blends a trip's path tilt in from the start stop's tilt and out into the end stop's. */
+const endTilt = (tilt0: number, tilt1: number, path: number, r: number) => {
+  const a = tilt0 + (path - tilt0) * smooth(0, 0.15, r);
+  return a + (tilt1 - a) * smooth(0.85, 1, r);
+};
+
 export interface JourneyBuild {
   geo: JourneyGeometry;
   /** Per-scene helper: slide the head along the line between two of its stops. */
   slideHead: (
     sceneIndex: number,
   ) => (from: string, to: string, at: number, duration: number, ease: string) => void;
+  /** Starts the direction watcher (time-based: flying vs riding); returns its stop. */
+  startFlight: () => () => void;
 }
 
 export function buildJourney(
@@ -332,6 +330,7 @@ export function buildJourney(
   gsap.set(pak.exclaim, { svgOrigin: PAK.origin.exclaim });
   gsap.set([pak.smile, pak.talk], { svgOrigin: PAK.origin.mouth });
   gsap.set(pak.mouthO, { svgOrigin: PAK.mouthO });
+  gsap.set(pak.antenna, { svgOrigin: PAK.origin.antenna });
 
   const raw = MotionPathPlugin.getRawPath(`#${STAGE_IDS.guideLine}`);
   MotionPathPlugin.cacheRawPathMeasurements(raw);
@@ -342,6 +341,19 @@ export function buildJourney(
   gsap.set(pak.pupils, { x: 2 });
   camera(0);
   const setTilt = gsap.quickSetter(pak.root, 'rotation') as (v: number) => void;
+  const yi = yawIds(STAGE_IDS.head);
+  let turned: number | null = null;
+  /** Turns the travelling head (only writes when the angle changes). */
+  const turnTo = (yaw: number) => {
+    if (yaw === turned) return;
+    turned = yaw;
+    const v = yawVars(yaw);
+    gsap.set(yi.frames, { opacity: 0 });
+    gsap.set(yi.frame(v.index), { opacity: 1 });
+    gsap.set(yi.face, v.face);
+    gsap.set(yi.cap, v.cap);
+  };
+  turnTo(restYaw(scenes[0] as StoryScene));
 
   /** Moves the head along the line from fraction f0 to f1, blending its tilt in and out. */
   const along = (
@@ -362,13 +374,62 @@ export function buildJourney(
         onUpdate(this: gsap.core.Tween) {
           const r = this.ratio;
           const p = MotionPathPlugin.getPositionOnPath(raw, f0 + (f1 - f0) * r, true) as { angle: number };
-          const path = tiltFor(p.angle);
-          const a = tilt0 + (path - tilt0) * smooth(0, 0.15, r);
-          setTilt(a + (tilt1 - a) * smooth(0.85, 1, r));
+          setTilt(endTilt(tilt0, tilt1, bankFor(p.angle, MAX_TILT), r));
         },
       },
       t,
     );
+  };
+
+  /* ---- Trips: riding down the line (D) or flying up (U), blended by w. */
+  interface Trip {
+    from: StopInfo;
+    to: StopInfo;
+    fly: ReturnType<typeof curveSampler>;
+    yaw: { from: number; to: number };
+  }
+  /** How much Pak is flying (0 riding the line, 1 flying), eased toward the direction of story time. */
+  let w = 0;
+  /** The trip the timeline last placed the head on, and where (re-placed when w moves). */
+  let active: { trip: Trip; r: number } | null = null;
+  /** Furthest line fraction reached this visit: the travelled glow never un-draws. */
+  let furthest = 0;
+  const setX = gsap.quickSetter(pak.root, 'x') as (v: number) => void;
+  const setY = gsap.quickSetter(pak.root, 'y') as (v: number) => void;
+  const setFace = gsap.quickSetter([pak.fly, pak.flyBytes], 'opacity') as (v: number) => void;
+  const setDash = gsap.quickSetter(lines, 'strokeDashoffset') as (v: number) => void;
+  let face = 0;
+  const place = (trip: Trip, r: number) => {
+    const f = trip.from.f + (trip.to.f - trip.from.f) * r;
+    const d = MotionPathPlugin.getPositionOnPath(raw, f, true) as { x: number; y: number; angle: number };
+    const k = smooth(0, 1, w);
+    let x = d.x;
+    let y = d.y;
+    let tilt = bankFor(d.angle, MAX_TILT);
+    let heading = d.angle;
+    if (k > 0) {
+      const u = trip.fly(r);
+      x += (u.x - d.x) * k;
+      y += (u.y - d.y) * k;
+      tilt += (bankFor(u.angle, FLY_TILT) - tilt) * k;
+      // Flying up runs the flight backwards: he heads against its direction.
+      if (k > 0.5) heading = u.angle + 180;
+    }
+    setX(x);
+    setY(y);
+    setTilt(endTilt(trip.from.tilt, trip.to.tilt, tilt, r));
+    // The turn: the resting angles at both ends, the heading in between.
+    turnTo(r < 0.06 ? trip.yaw.from : r > 0.94 ? trip.yaw.to : travelYaw(heading));
+    // The flying face only in the air (never docked).
+    const fv = k * smooth(0, 0.06, r) * (1 - smooth(0.94, 1, r));
+    if (Math.abs(fv - face) > 1e-3 || (fv === 0 && face !== 0)) {
+      face = fv;
+      setFace(fv);
+    }
+    if (f > furthest) {
+      furthest = f;
+      setDash(offsetAt(f));
+    }
   };
 
   const slideHead = (i: number) => (from: string, to: string, t: number, d: number, ease: string) => {
@@ -390,10 +451,11 @@ export function buildJourney(
       tl.set(cam, { y: sceneOrigin(i), onUpdate: applyCam }, t);
       tl.set(pak.root, { x: d.pt.x, y: d.pt.y, rotation: d.tilt }, t);
       tl.set(pak.glasses, { opacity: s.role === 'client' ? 1 : 0 }, t);
+      setYaw(tl, STAGE_IDS.head, restYaw(s), t);
       tl.set(pak.headset, { opacity: s.gear === 'headset' ? 1 : 0 }, t);
       tl.set(lines, { strokeDashoffset: s.head.depart !== undefined ? offsetAt(d.f) : 0 }, t);
     });
-    return { geo, slideHead };
+    return { geo, slideHead, startFlight: () => () => {} };
   }
 
   scenes.forEach((s, i) => {
@@ -417,12 +479,37 @@ export function buildJourney(
     if (s.gear === 'headset')
       tl.to(pak.headset, { opacity: 0, scale: 0.7, duration: D * 0.4, ease: 'power2.in' }, t0 + D * 0.2);
     tl.to(pak.pupils, { x: 0, y: 3, duration: D * 0.4, ease: 'power2.out' }, t0 + D * 0.3);
+    // The antenna lags behind the take-off, then springs upright (follow-through).
+    tl.to(pak.antenna, { rotation: 14, duration: D * 0.4, ease: 'power2.out' }, t0);
+    tl.to(pak.antenna, { rotation: -6, duration: D * 0.4, ease: 'sine.inOut' }, t0 + D * 0.4);
+    tl.to(pak.antenna, { rotation: 0, duration: D * 0.5, ease: 'sine.out' }, t0 + D * 0.8);
 
     // ---- Travel along the line: accelerate off, glide, decelerate and STOP on the next head point.
     const t1 = t0 + D * 0.3;
     const T = arrive - t1;
-    along(from.f, to.f, from.tilt, to.tilt, t1, T, GLIDE);
-    tl.to(lines, { strokeDashoffset: offsetAt(to.f), duration: T, ease: GLIDE }, t1);
+    const flight = geo.flights.get(i);
+    const trip: Trip = {
+      from,
+      to,
+      fly: flight ? curveSampler(flight) : (r) => ({ ...lerpPt(from.pt, to.pt, r), angle: 0 }),
+      yaw: { from: restYaw(s), to: restYaw(next) },
+    };
+    const proxy = { r: 0 };
+    tl.fromTo(
+      proxy,
+      { r: 0 },
+      {
+        r: 1,
+        duration: T,
+        ease: GLIDE,
+        immediateRender: false,
+        onUpdate: () => {
+          active = { trip, r: proxy.r };
+          place(trip, proxy.r);
+        },
+      },
+      t1,
+    );
     tl.fromTo(
       cam,
       { y: sceneOrigin(i) },
@@ -442,6 +529,10 @@ export function buildJourney(
     tl.to(pak.squash, { scaleX: 1.2, scaleY: 0.78, duration: r * 0.35, ease: 'power2.out' }, arrive);
     tl.to(pak.squash, { scaleX: 1, scaleY: 1, duration: r * 0.65, ease: 'back.out(4)' }, arrive + r * 0.35);
     tl.to(pak.pupils, { x: 2, y: 0, duration: r * 0.6, ease: 'power2.out' }, arrive);
+    // The antenna keeps moving a moment after the head stops, then settles.
+    tl.to(pak.antenna, { rotation: -12, duration: r * 0.35, ease: 'power2.out' }, arrive);
+    tl.to(pak.antenna, { rotation: 5, duration: r * 0.35, ease: 'sine.inOut' }, arrive + r * 0.35);
+    tl.to(pak.antenna, { rotation: 0, duration: r * 0.5, ease: 'sine.out' }, arrive + r * 0.7);
     if (next.role === 'client') {
       tl.fromTo(
         pak.glasses,
@@ -458,11 +549,32 @@ export function buildJourney(
         arrive + r * 0.4,
       );
     }
-    if (next.head.depart === undefined)
-      tl.to(lines, { strokeDashoffset: 0, duration: landSpan * 2, ease: 'power2.out' }, arrive);
   });
 
-  return { geo, slideHead };
+  /**
+   * The direction watcher: story time moving back (up the page) means flying, forward means riding.
+   * A small dead-band ignores jitter; w eases over BLEND seconds, and a head mid-trip is re-placed as
+   * it moves, so a switch glides instead of jumping.
+   */
+  const startFlight = () => {
+    let lastP = tl.progress();
+    let target = 0;
+    const tick = (_t: number, dt: number) => {
+      const p = tl.progress();
+      const dp = p - lastP;
+      lastP = p;
+      if (dp < -2e-6) target = 1;
+      else if (dp > 2e-6) target = 0;
+      if (w === target) return;
+      const step = Math.min(dt, 100) / 1000 / BLEND;
+      w = target > w ? Math.min(target, w + step) : Math.max(target, w - step);
+      if (active && active.r > 0 && active.r < 1) place(active.trip, active.r);
+    };
+    gsap.ticker.add(tick);
+    return () => gsap.ticker.remove(tick);
+  };
+
+  return { geo, slideHead, startFlight };
 }
 
 /**

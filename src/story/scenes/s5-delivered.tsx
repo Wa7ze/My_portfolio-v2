@@ -123,7 +123,7 @@ export const s5Delivered: StoryScene = {
       tl.set(`#${ID}-page`, { opacity: 1 }, t);
       tl.set(pak.eyes, { opacity: 0 }, t);
       tl.set([pak.happy, pak.smile, `#${ID}-joy`], { opacity: 1 }, t);
-      armSet(tl, RIG_ID, 'N', 'thumb', t);
+      armSet(tl, RIG_ID, 'N', 'thumbScreen', t);
       armSet(tl, RIG_ID, 'F', 'desk', t);
       handTo(tl, RIG_ID, 'N', 'thumb', t);
       return;
@@ -167,7 +167,7 @@ export const s5Delivered: StoryScene = {
     tl.to(pak.squash, { scaleX: 1, scaleY: 1, duration: 0.01, ease: 'sine.out' }, hop + 0.024);
 
     // Arms: a small, calm thumbs up at chest height; the other hand stays on the desk. Holds to 1.0.
-    armTo(tl, RIG_ID, 'N', 'thumb', 0.864, 0.018);
+    armTo(tl, RIG_ID, 'N', 'thumbScreen', 0.864, 0.018);
     handTo(tl, RIG_ID, 'N', 'thumb', 0.878);
   },
   idle: () => [

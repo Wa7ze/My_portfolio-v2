@@ -145,8 +145,13 @@ async function open(
     await page.evaluate(() =>
       [...document.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'AR')?.click(),
     );
-    await page.waitForFunction(() => document.documentElement.dir === 'rtl', null, { timeout: 5000 });
-    await page.waitForTimeout(600);
+    // The language switch animates (lib/localeMorph.ts): wait for it to land.
+    await page.waitForFunction(
+      () => document.documentElement.dir === 'rtl' && !document.documentElement.dataset.morphing,
+      null,
+      { timeout: 8000 },
+    );
+    await page.waitForTimeout(300);
   }
   await page.evaluate(() => {
     const el = document.querySelector('[data-story-debug]');
@@ -559,7 +564,7 @@ if (only === 'all' || only === 'checks') {
           return { name, ...st };
         });
 
-        const shell = document.querySelector('#pak-tilt > rect');
+        const shell = document.querySelector('#pak-tilt > [data-pak-shell]');
         const ids = [
           '#pak',
           '#s0-shock',
@@ -763,8 +768,9 @@ if (only === 'all' || only === 'checks') {
           const hy = +g.getProperty('#pak', 'y');
           return { stop: `${si}:${key}`, p, err: Math.hypot(hx - st.pt.x, hy - st.pt.y) };
         });
-        // Tone order (STORY.md "Color system"): the dominant bg wash at each section centre, its tone
-        // and its painted colour (base-0 / base-1 of the current theme).
+        // Tone order (STORY.md "Color system"): the dominant bg layer at each section centre, its tone
+        // and the colour the gravity-grid ground paints there (base-0 / base-1 of the current theme).
+        // Since pass 9 the walls are transparent and the ground below the stage paints the tones.
         const css = getComputedStyle(document.documentElement);
         const base = [
           css.getPropertyValue('--color-base-0').trim(),
@@ -788,9 +794,8 @@ if (only === 'all' || only === 'checks') {
             const o = Number(band?.style.opacity || el.getAttribute('opacity') || 1);
             if (!best || o > best.o) best = { id: el.id, o, el };
           });
-          const wash = best.el.querySelector('[data-tone-wash] rect');
           const tone = Number(best.el.querySelector('[data-tone-wash]').getAttribute('data-tone-wash'));
-          return { scene: best.id.split('-')[0], tone, fill: getComputedStyle(wash).fill };
+          return { scene: best.id.split('-')[0], tone, fill: toRgb(window.__ground.toneAt(innerHeight / 2)) };
         });
         // Desk devices (STORY.md: PC, gap, MAIN, gap, SECONDARY; never overlapping or touching).
         const devices = [
@@ -832,8 +837,9 @@ if (only === 'all' || only === 'checks') {
           const after = Boolean(pakEl.compareDocumentPosition(a) & Node.DOCUMENT_POSITION_FOLLOWING);
           if (after !== a.id.endsWith('-armN-u')) layerBad.push(a.id);
         }
-        // Thumbs up (S5): held from 0.882 (raise done) to 1.0, the hand (thumb) points straight up and the forearm is
-        // roughly vertical, measured on screen from the groups' transforms.
+        // Thumbs up (S5, to the screen: user change 2026-12-06): held from 0.882 (raise done) to 1.0, the
+        // thumb points up (within 20°: the hand tilts toward the screen) and the forearm points at the
+        // client's monitor (within 30°), measured on screen from the groups' transforms.
         const up = (id) => {
           const m = document.getElementById(id).getScreenCTM();
           return Math.abs((Math.atan2(m.c, -m.d) * 180) / Math.PI);
@@ -844,7 +850,16 @@ if (only === 'all' || only === 'checks') {
           timeline.progress(Math.min(1, p));
           S.solveArms();
           thumbErr = Math.max(thumbErr, up('s5-client-armN-h'));
-          foreErr = Math.max(foreErr, up('s5-client-armN-l'));
+          const l = document.getElementById('s5-client-armN-l').getScreenCTM();
+          const h = document.getElementById('s5-client-armN-h').getScreenCTM();
+          const mon = document.getElementById('s5-monitor').getBoundingClientRect();
+          const fx = h.e - l.e;
+          const fy = h.f - l.f;
+          const tx = mon.left + mon.width / 2 - h.e;
+          const ty = mon.top + mon.height / 2 - h.f;
+          let d = Math.abs(Math.atan2(fy, fx) - Math.atan2(ty, tx));
+          if (d > Math.PI) d = 2 * Math.PI - d;
+          foreErr = Math.max(foreErr, (d * 180) / Math.PI);
         }
         let shockOff = 0;
         {
@@ -862,8 +877,40 @@ if (only === 'all' || only === 'checks') {
             shockOff = Math.max(shockOff, Math.sqrt(best));
           }
         }
+        // The line flows DOWN (y never decreases outside a neck arc) and runs from the first body to
+        // the last one (no tail).
+        let climbs = 0;
+        for (let i = 1; i < LS.length; i++) {
+          const y = LS[i].y;
+          const inArc = geo.arcs.some(([a, b]) => y >= a && y <= b);
+          if (!inArc && y < LS[i - 1].y - 0.05) climbs++;
+        }
+        const first = geo.stops.get('0:dock').pt;
+        const lastKey = [...geo.stops.keys()].filter((k) => k.endsWith(':dock')).pop();
+        const last = geo.stops.get(lastKey).pt;
+        const L0 = LS[0];
+        const L1 = line.getPointAtLength(total);
+        const lineRules = {
+          climbs,
+          startErr: Math.hypot(L0.x - first.x, L0.y - first.y),
+          endErr: Math.hypot(L1.x - last.x, L1.y - last.y),
+          seed: geo.seed,
+          attempt: geo.attempt,
+        };
+        // Neon signs: the lit text sits on its plate (in Arabic too: the story's text stays LTR).
+        const signs = [...document.querySelectorAll('[id$="-sign-plate"]')].map((plate) => {
+          const id = plate.id.replace(/-plate$/, '');
+          const p = plate.getBoundingClientRect();
+          const texts = [...document.querySelectorAll(`#${id}-lit text`)].map((t) =>
+            t.getBoundingClientRect(),
+          );
+          const out = texts.filter((t) => t.width > 0 && (t.left < p.left - 2 || t.right > p.right + 2));
+          return { id, out: out.length };
+        });
         S.detach(false);
         return {
+          signs,
+          lineRules,
           shockOff,
           offLine,
           offLineAt,
@@ -897,6 +944,9 @@ if (only === 'all' || only === 'checks') {
       replay: result.replay < 0.5 && result.jump < 0.5,
       tilt: result.maxTilt <= 25,
       smoothLine: result.line.maxTurn < 9,
+      lineDown: result.lineRules.climbs === 0,
+      signsOnPlates: result.signs.every((sg) => sg.out === 0),
+      lineEnds: result.lineRules.startErr < 1 && result.lineRules.endErr < 1,
       // The shock runs through a wire with deliberate rounded corners (r = 14): checked on the wire.
       smoothFlights: result.flights.filter((f) => f.name !== 'shock').every((f) => f.maxTurn < 9),
       shockOnWire: result.shockOff < 1,
@@ -915,13 +965,224 @@ if (only === 'all' || only === 'checks') {
       armContact: result.arms.contact < 2,
       armDesk: result.arms.desk === 0,
       armLayers: result.layerBad.length === 0,
-      thumbsUp: result.thumb.thumbErr <= 12 && result.thumb.foreErr <= 20,
+      thumbsUp: result.thumb.thumbErr <= 20 && result.thumb.foreErr <= 30,
     };
     report.checks.push({ tag, pass, ...result });
     console.log(tag, JSON.stringify(pass));
     if (Object.values(pass).some((v) => !v)) console.log('  detail', JSON.stringify(result));
     await page.close();
   }
+}
+
+/* ---------------------------------------------------------------- 4a. the guiding line */
+if (only === 'all' || only === 'checks' || only === 'line') {
+  // Five reloads: five different lines (a fresh seed per visit), every one valid.
+  const lines = [];
+  for (let k = 0; k < 5; k++) {
+    const page = await open({ width: 1920, height: 1080 });
+    lines.push(
+      await page.evaluate(() => {
+        const S = window.__story;
+        const geo = S.journey.geo;
+        const line = document.getElementById('guide-line');
+        const total = line.getTotalLength();
+        const lo = 0.04 * innerWidth;
+        const hi = 0.96 * innerWidth;
+        const ctm = line.getScreenCTM();
+        let maxTurn = 0;
+        let prevA = null;
+        let climbs = 0;
+        let prevY = -Infinity;
+        let minX = Infinity;
+        let maxX = -Infinity;
+        for (let l = 0; l + 10 <= total; l += 10) {
+          const a = line.getPointAtLength(l);
+          const b = line.getPointAtLength(l + 10);
+          const sx = ctm.a * a.x + ctm.e;
+          minX = Math.min(minX, sx);
+          maxX = Math.max(maxX, sx);
+          if (!geo.arcs.some(([y0, y1]) => a.y >= y0 && a.y <= y1) && a.y < prevY - 0.05) climbs++;
+          prevY = a.y;
+          const ang = Math.atan2(b.y - a.y, b.x - a.x);
+          if (prevA !== null) {
+            let d = Math.abs(ang - prevA);
+            if (d > Math.PI) d = 2 * Math.PI - d;
+            maxTurn = Math.max(maxTurn, (d * 180) / Math.PI);
+          }
+          prevA = ang;
+        }
+        return {
+          seed: geo.seed,
+          attempt: geo.attempt,
+          bends: geo.floors?.map((f) => f.bends).join('') ?? '',
+          d: line.getAttribute('d'),
+          maxTurn: +maxTurn.toFixed(2),
+          climbs,
+          inMargins: minX >= lo - 0.5 && maxX <= hi + 0.5,
+        };
+      }),
+    );
+    if (k === 0) {
+      await setStoryOnly(page, true);
+      await scrollToProgress(page, 0.3);
+      await shoot(page, 'line-reload-0');
+    }
+    await page.close();
+  }
+  const distinct = new Set(lines.map((l) => l.d)).size;
+  const linesPass = {
+    fiveDifferent: distinct === 5,
+    allSmooth: lines.every((l) => l.maxTurn < 9),
+    allDown: lines.every((l) => l.climbs === 0),
+    allInMargins: lines.every((l) => l.inMargins),
+  };
+  console.log(
+    'line reloads',
+    JSON.stringify(linesPass),
+    JSON.stringify(lines.map(({ d, ...l }) => ({ ...l, len: d.length }))),
+  );
+
+  // Direction switch mid-trip (trip s1>s2): riding down, scroll back up (Pak leaves the line and
+  // flies), then down again (back onto the line). The head never jumps between frames.
+  const page = await open({ width: 1920, height: 1080 });
+  await scrollToProgress(page, 0.262);
+  const sw = await page.evaluate(async () => {
+    const S = window.__story;
+    const g = S.gsap;
+    const line = document.getElementById('guide-line');
+    const total = line.getTotalLength();
+    const LS = [];
+    for (let l = 0; l <= total; l += 2) LS.push(line.getPointAtLength(l));
+    const off = (x, y) => {
+      let b = Infinity;
+      for (const p of LS) b = Math.min(b, (p.x - x) ** 2 + (p.y - y) ** 2);
+      return Math.sqrt(b);
+    };
+    const head = () => ({ x: +g.getProperty('#pak', 'x'), y: +g.getProperty('#pak', 'y') });
+    const frames = [];
+    const record = (ms, phase) =>
+      new Promise((done) => {
+        const t0 = performance.now();
+        const step = () => {
+          const h = head();
+          frames.push({ phase, ...h, off: off(h.x, h.y), p: S.timeline.progress(), t: performance.now() });
+          if (performance.now() - t0 < ms) requestAnimationFrame(step);
+          else done();
+        };
+        requestAnimationFrame(step);
+      });
+    const startOff = off(head().x, head().y);
+    // Up: a gentle scroll back, then hold.
+    const y0 = scrollY;
+    const up = S.scrollFor(0.25);
+    for (let k = 1; k <= 20; k++) {
+      window.scrollTo({ top: y0 + ((up - y0) * k) / 20, behavior: 'instant' });
+      await record(25, 'up');
+    }
+    await record(900, 'up');
+    // Down again past where it started.
+    const down = S.scrollFor(0.27);
+    for (let k = 1; k <= 20; k++) {
+      window.scrollTo({ top: up + ((down - up) * k) / 20, behavior: 'instant' });
+      await record(25, 'down');
+    }
+    await record(1200, 'down');
+    // Per-frame movement normalised to a 60 fps frame (headless frames can stall), plus how far the
+    // story time moved in that frame (a jump without story movement would be a teleport).
+    let maxStep = 0;
+    let maxStepAt = null;
+    for (let i = 1; i < frames.length; i++) {
+      const a = frames[i - 1];
+      const b = frames[i];
+      const dt = Math.max(16.7, b.t - a.t);
+      const step = (Math.hypot(b.x - a.x, b.y - a.y) * 16.7) / dt;
+      if (step > maxStep) {
+        maxStep = step;
+        maxStepAt = {
+          phase: b.phase,
+          dt: +dt.toFixed(1),
+          dp: +(b.p - a.p).toFixed(5),
+          off: +b.off.toFixed(1),
+        };
+      }
+    }
+    const upOff = Math.max(...frames.filter((f) => f.phase === 'up').map((f) => f.off));
+    const endOff = frames[frames.length - 1].off;
+    return { startOff, upOff, endOff, maxStep, maxStepAt, frames: frames.length };
+  });
+  const switchPass = {
+    ridesDown: sw.startOff < 2,
+    fliesUp: sw.upOff > 20,
+    backOnLine: sw.endOff < 2,
+    noTeleport: sw.maxStep < 90,
+  };
+  console.log('line switch', JSON.stringify(switchPass), JSON.stringify(sw));
+  report.line = { lines: lines.map((l) => ({ ...l, d: undefined })), linesPass, sw, switchPass };
+  await page.close();
+}
+
+/* ---------------------------------------------------------------- 4a2. Pak's face stays on the visor */
+if (only === 'all' || only === 'checks' || only === 'face') {
+  // Scroll up and down across trips (flying, riding, docking) while the pointer moves, then settle:
+  // the face and the cap must sit exactly at the placement of the angle shown, and at S5 the eyes
+  // must stay inside the glasses' lenses.
+  const page = await open({ width: 1920, height: 1080 });
+  const res = [];
+  const stops = [0.2, 0.35, 0.95];
+  for (const settle of stops) {
+    for (const [a, b] of [
+      [0.2, 0.32],
+      [0.3, 0.12],
+      [0.4, 0.5],
+      [0.62, 0.45],
+      [settle, settle],
+    ]) {
+      for (let k = 0; k <= 6; k++) {
+        await page.evaluate(
+          (v) => window.scrollTo({ top: window.__story.scrollFor(v), behavior: 'instant' }),
+          a + ((b - a) * k) / 6,
+        );
+        await page.mouse.move(200 + ((k * 310) % 1600), 150 + ((k * 170) % 800));
+        await page.waitForTimeout(60);
+      }
+    }
+    await page.mouse.move(1900, 60);
+    await page.waitForTimeout(2600);
+    res.push(
+      await page.evaluate((at) => {
+        const S = window.__story;
+        const shown = [...document.querySelectorAll('#pak [data-yaw-frame]')].find(
+          (el) => getComputedStyle(el).opacity !== '0',
+        );
+        const i = Number(shown?.getAttribute('data-yaw-frame'));
+        const want = S.pakPlacement(i);
+        const m = (sel) => {
+          const t = document.querySelector(sel).transform.baseVal.consolidate()?.matrix;
+          return t ? [t.a, t.e] : [1, 0];
+        };
+        const [fa, fe] = m('#pak-yaw-face');
+        const [ca, ce] = m('#pak-yaw-cap');
+        const faceErr = Math.max(Math.abs(fa - want.scaleX), Math.abs(fe - want.faceX));
+        const capErr = Math.max(Math.abs(ca - want.scaleX), Math.abs(ce - want.capX));
+        // Eyes vs lenses (screen px), only with the glasses on.
+        let lens = null;
+        const glasses = document.getElementById('pak-glasses');
+        if (+getComputedStyle(glasses).opacity > 0.5) {
+          const eyes = document.getElementById('pak-eyes').getBoundingClientRect();
+          const gl = glasses.getBoundingClientRect();
+          lens = Math.abs(eyes.left + eyes.width / 2 - (gl.left + gl.width / 2));
+        }
+        return { at, yaw: i, faceErr, capErr, lens };
+      }, settle),
+    );
+  }
+  const facePass = {
+    faceOnVisor: res.every((r) => r.faceErr < 0.01 && r.capErr < 0.01),
+    eyesInLenses: res.every((r) => r.lens === null || r.lens < 4),
+  };
+  console.log('face', JSON.stringify(facePass), JSON.stringify(res));
+  report.face = { res, facePass };
+  await page.close();
 }
 
 /* ---------------------------------------------------------------- 4b. pacing */
@@ -956,7 +1217,7 @@ if (only === 'all' || only === 'checks' || only === 'pacing') {
         // One 100px wheel step. Worst horizontal jump of the travelling things (the camera's
         // vertical pan is the scroll itself, not a jump).
         S.detach(true);
-        const ids = ['#pak-tilt > rect', '#s0-shock', '#s1-signal', '#s4-zip'];
+        const ids = ['#pak-tilt > [data-pak-shell]', '#s0-shock', '#s1-signal', '#s4-zip'];
         const at = (p) => {
           S.timeline.progress(p);
           return ids.map((sel) => {

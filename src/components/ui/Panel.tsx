@@ -13,13 +13,34 @@ export function Panel({
   return <Tag className={`panel ${className}`}>{children}</Tag>;
 }
 
-/** English-only protocol label above each section heading. Always LTR. */
-export function Eyebrow({ children }: { children: ReactNode }) {
+/**
+ * An English-only protocol line (the section's "wire": GET / HTTP/1.1, TLS 1.3 handshake ok, …), set
+ * like a request on the wire with a solid neon block cursor. Always LTR. It closes a section's
+ * heading row or opens a packet header; it is never a kicker above a heading.
+ */
+export function WireTag({ children, className = '' }: { children: ReactNode; className?: string }) {
   return (
-    <p dir="ltr" className="mb-5 inline-flex items-center gap-2 label-mono text-neon">
-      <span aria-hidden="true" className="size-1.5 rounded-pill bg-neon shadow-glow-cyan" />
-      {children}
+    <p dir="ltr" className={`wire-tag ${className}`}>
+      <span>{children}</span>
+      <span aria-hidden="true" className="wire-cursor" />
     </p>
+  );
+}
+
+/**
+ * A packet header: the top strip of a panel, like Pak's header cap. Wire text at the start, the three
+ * LED "bytes" of Pak's cap at the end. Panels with a head are packets: header + payload.
+ */
+export function PacketHead({ children, className = '' }: { children: ReactNode; className?: string }) {
+  return (
+    <div className={`packet-head ${className}`}>
+      <div className="min-w-0 flex-1">{children}</div>
+      <span aria-hidden="true" className="packet-bytes">
+        <i />
+        <i />
+        <i />
+      </span>
+    </div>
   );
 }
 

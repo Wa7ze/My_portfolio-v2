@@ -15,6 +15,7 @@
  *   sections keep room for their own beats.
  * - S0 starts at scroll 0; the last group runs to the bottom of the page (time 1).
  */
+import { layoutBottom, layoutTop } from '../../lib/layoutTop';
 
 export interface ScrollGroup {
   /** Scene id. */
@@ -46,8 +47,9 @@ let knots: Knots = { s: [0, 1], t: [0, 1], groups: [] };
 
 export const maxScroll = () => Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
 
-const docTop = (el: Element) => el.getBoundingClientRect().top + window.scrollY;
-const docBottom = (el: Element) => el.getBoundingClientRect().bottom + window.scrollY;
+// From layout, not getBoundingClientRect: the intro's slide-in transform must not leak into the knots.
+const docTop = layoutTop;
+const docBottom = layoutBottom;
 
 export function setScrollGroups(next: readonly ScrollGroup[]): void {
   groups = next;

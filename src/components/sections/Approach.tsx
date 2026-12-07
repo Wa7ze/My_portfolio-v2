@@ -1,6 +1,6 @@
 import { approach } from '../../content/approach';
 import { wire } from '../../content/strings';
-import { Section, SectionHeading } from '../layout/Section';
+import { Section } from '../layout/Section';
 
 /**
  * Section 4 — approach (#approach). Legacy lib/sections/s4_logic_approach.dart: a "call stack"
@@ -9,8 +9,7 @@ import { Section, SectionHeading } from '../layout/Section';
 export function Approach() {
   if (!approach.visible) return null;
   return (
-    <Section id="approach" headingId="approach-title">
-      <SectionHeading id="approach-title">{wire.approachTitle}</SectionHeading>
+    <Section id="approach" headingId="approach-title" title={wire.approachTitle}>
       <ol className="mt-10 grid gap-4">
         {approach.principles.map((p, i) => (
           <li key={p.title} className="flex gap-4 panel p-6" style={{ marginInlineStart: `${i * 1.5}rem` }}>

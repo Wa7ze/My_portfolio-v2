@@ -57,8 +57,10 @@ const dist = (a: Pt, b: Pt) => Math.hypot(b.x - a.x, b.y - a.y);
  * A smooth curve through every point: CENTRIPETAL Catmull-Rom (alpha 0.5), converted to cubic
  * Béziers. Centripetal parameterisation never forms cusps or self-loops and keeps overshoot small,
  * even when neighbouring points are unevenly spaced (e.g. the Section 4 neck arc next to a wide sweep).
+ * `ends` optionally gives the phantom points before the first and after the last point (default:
+ * reflections, a straight end).
  */
-export function catmullRom(points: readonly Pt[]): Curve {
+export function catmullRom(points: readonly Pt[], ends: { start?: Pt; end?: Pt } = {}): Curve {
   const first = points[0];
   if (!first) throw new Error('catmullRom: no points');
   const segs: Seg[] = [];
@@ -67,8 +69,8 @@ export function catmullRom(points: readonly Pt[]): Curve {
     const p1 = pt(points, i);
     const p2 = pt(points, i + 1);
     // Phantom end points: reflections, so the ends get a natural tangent.
-    const p0 = points[i - 1] ?? { x: 2 * p1.x - p2.x, y: 2 * p1.y - p2.y };
-    const p3 = points[i + 2] ?? { x: 2 * p2.x - p1.x, y: 2 * p2.y - p1.y };
+    const p0 = points[i - 1] ?? ends.start ?? { x: 2 * p1.x - p2.x, y: 2 * p1.y - p2.y };
+    const p3 = points[i + 2] ?? ends.end ?? { x: 2 * p2.x - p1.x, y: 2 * p2.y - p1.y };
     const d1 = Math.max(1e-6, Math.sqrt(dist(p0, p1)));
     const d2 = Math.max(1e-6, Math.sqrt(dist(p1, p2)));
     const d3 = Math.max(1e-6, Math.sqrt(dist(p2, p3)));

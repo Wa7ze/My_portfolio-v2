@@ -18,6 +18,13 @@
           document.documentElement.style.colorScheme = 'light';
         }
       } catch (e) {}
+      // The saved language before first paint too (an Arabic refresh never flashes English / LTR).
+      try {
+        if (localStorage.getItem('locale') === 'ar') {
+          document.documentElement.lang = 'ar';
+          document.documentElement.dir = 'rtl';
+        }
+      } catch (e) {}
     </script>
     <meta
       name="description"
@@ -49,7 +56,9 @@
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon.png" />
     <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png" />
     <link rel="manifest" href="/manifest.json" />
-    <!-- Preload the Latin display/mono fonts (same files the @fontsource CSS uses) to avoid a late swap. -->
+    <!-- Preload the Latin body font (the same file the @fontsource CSS uses) to avoid a late swap. The
+         display face (Unbounded) is not preloaded: the hero name only appears after the ~3 s intro, by
+         which time it has loaded, and an early preload would compete with the critical path. -->
     <link
       rel="preload"
       as="font"
@@ -57,20 +66,7 @@
       crossorigin
       href="/node_modules/@fontsource-variable/space-grotesk/files/space-grotesk-latin-wght-normal.woff2"
     />
-    <link
-      rel="preload"
-      as="font"
-      type="font/woff2"
-      crossorigin
-      href="/node_modules/@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2"
-    />
 
-    <script>
-      // Section reveal is a progressive enhancement: only hide sections when motion is allowed.
-      if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        document.documentElement.classList.add('js-reveal');
-      }
-    </script>
     <style>
       /* Boot loader (ported from the legacy web/index.html). Inline so it paints before the bundle. */
       html {
@@ -256,8 +252,8 @@
 
     <div id="root">
       <!--
-        Visually hidden copy of the site content for crawlers / AI tools / no-JS (as in the legacy
-        site). Filled at build time from src/content by seo/plugin.ts; replaced when the app mounts.
+        Visually hidden copy of the site content for search engines and no-JS visitors (as in the
+        legacy site). Filled at build time from src/content by seo/plugin.ts; replaced on mount.
       -->
       <main
         data-prerender
@@ -268,6 +264,7 @@
           overflow: hidden;
           clip-path: inset(50%);
           white-space: nowrap;
+          color: #f4f3f8;
         "
       >
         <h1>Mazen Matran</h1>

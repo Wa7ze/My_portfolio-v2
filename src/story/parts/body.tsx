@@ -1,6 +1,8 @@
 import type { CSSProperties, ReactNode } from 'react';
 import type { Pt } from '../world';
-import { RIG, type Limb3, type Pose, type Skin } from './skeleton';
+import { RIG, spineRotations, type Limb3, type Pose, type Skin } from './skeleton';
+
+const MID = RIG.spine.mid;
 
 /*
  * Body DRAWING (STORY.md "Body and clothing detail"): illustrated characters, not stacked shapes.
@@ -911,9 +913,69 @@ function TorsoDetail({ kind, s }: { kind: Skin; s: SkinDef }) {
   }
 }
 
-function Torso({ id, skin, kind }: { id: string; skin: SkinDef; kind: Skin }) {
+/** The waist cut between the spine segments and the overlap the upper part keeps below it. */
+const CUT = RIG.spine.mid.y;
+const CUT_OVERLAP = 18;
+
+/**
+ * The torso drawn as two parts of one garment (STORY.md "FULL BODY RIG"): the LOWER part (stomach,
+ * waist, hips; on the lower spine) and the UPPER part (chest, shoulder line, collar, neck stub, the
+ * breathing; on the upper spine). Both come from the same paths, clipped at the waist; the upper part
+ * overlaps the cut so no seam opens at any lean.
+ */
+function TorsoPart({
+  id,
+  skin,
+  kind,
+  part,
+}: {
+  id: string;
+  skin: SkinDef;
+  kind: Skin;
+  part: 'upper' | 'lower';
+}) {
+  const clip = `${id}-cut-${part}`;
   return (
-    <g id={`${id}-breath`}>
+    <>
+      <defs>
+        <clipPath id={clip}>
+          {part === 'upper' ? (
+            <rect x={-90} y={-260} width={180} height={260 + CUT + CUT_OVERLAP} />
+          ) : (
+            <rect x={-90} y={CUT - 4} width={180} height={120} />
+          )}
+        </clipPath>
+      </defs>
+      <g clipPath={`url(#${clip})`}>
+        <Torso id={id} skin={skin} kind={kind} breath={part === 'upper'} />
+      </g>
+      {part === 'lower' && (
+        // The stomach compresses when the body leans forward: front creases at the waist, deepened by
+        // the arm solver's per-frame pass (lib/armSolver.ts) from the lean.
+        <g id={`${id}-waist-fold`} opacity={0}>
+          <path
+            d={`M14 ${CUT + 4} Q24 ${CUT + 9} 33 ${CUT + 2}`}
+            className="fill-none stroke-story-shadow"
+            strokeWidth={2.2}
+            strokeOpacity={0.55}
+            strokeLinecap="round"
+          />
+          <path
+            d={`M18 ${CUT + 12} Q26 ${CUT + 16} 32 ${CUT + 11}`}
+            className="fill-none stroke-story-shadow"
+            strokeWidth={1.6}
+            strokeOpacity={0.4}
+            strokeLinecap="round"
+          />
+        </g>
+      )}
+    </>
+  );
+}
+
+function Torso({ id, skin, kind, breath }: { id: string; skin: SkinDef; kind: Skin; breath: boolean }) {
+  return (
+    <g id={breath ? `${id}-breath` : undefined}>
       {/* Neck stub: the head docks on its top. */}
       <rect x={RIG.neck.x - 13} y={RIG.neck.y} width={26} height={26} rx={9} className={SKIN} />
       <rect
@@ -957,6 +1019,7 @@ export interface RigProps {
  */
 export function Rig({ id, skin, hip, pose, seated = false }: RigProps) {
   const s = SKINS[skin];
+  const [lower, upper] = spineRotations(pose.lean);
   return (
     <g transform={`translate(${hip.x} ${hip.y})`}>
       <g id={`${id}-root-i`}>
@@ -979,9 +1042,16 @@ export function Rig({ id, skin, hip, pose, seated = false }: RigProps) {
               strokeWidth={3}
             />
           )}
-          <g id={`${id}-torso`} transform={`rotate(${pose.lean})`}>
-            <Arm id={id} side="F" skin={s} pose={pose.armF} />
-            <Torso id={id} skin={s} kind={skin} />
+          <g id={`${id}-torso`} transform={`rotate(${lower})`}>
+            <TorsoPart id={id} skin={s} kind={skin} part="lower" />
+            <g transform={`translate(${MID.x} ${MID.y})`}>
+              <g id={`${id}-chest`} transform={`rotate(${upper})`}>
+                <g transform={`translate(${-MID.x} ${-MID.y})`}>
+                  <Arm id={id} side="F" skin={s} pose={pose.armF} />
+                  <TorsoPart id={id} skin={s} kind={skin} part="upper" />
+                </g>
+              </g>
+            </g>
           </g>
           {/* Lap AO where the torso meets the thighs */}
           {seated && <ellipse cx={16} cy={2} rx={30} ry={8} fill="url(#story-shadow)" opacity={0.45} />}
@@ -995,12 +1065,19 @@ export function Rig({ id, skin, hip, pose, seated = false }: RigProps) {
 /** The near (right) arm of a rig, in a twin chain (`root-n > torso-near`) for the `Near` layer. */
 export function RigNear({ id, skin, hip, pose }: Omit<RigProps, 'seated'>) {
   const s = SKINS[skin];
+  const [lower, upper] = spineRotations(pose.lean);
   return (
     <g transform={`translate(${hip.x} ${hip.y})`}>
       <g id={`${id}-root-n-i`}>
         <g id={`${id}-root-n`} transform={`rotate(${pose.root})`}>
-          <g id={`${id}-torso-near`} transform={`rotate(${pose.lean})`}>
-            <Arm id={id} side="N" skin={s} pose={pose.armN} />
+          <g id={`${id}-torso-near`} transform={`rotate(${lower})`}>
+            <g transform={`translate(${MID.x} ${MID.y})`}>
+              <g id={`${id}-chest-near`} transform={`rotate(${upper})`}>
+                <g transform={`translate(${-MID.x} ${-MID.y})`}>
+                  <Arm id={id} side="N" skin={s} pose={pose.armN} />
+                </g>
+              </g>
+            </g>
           </g>
         </g>
       </g>

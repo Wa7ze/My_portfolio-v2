@@ -1,5 +1,5 @@
 import { gsap } from '../../lib/gsap';
-import { headAt, RIG, rot } from '../parts/rig';
+import { headAt, RIG, rot, upperPoint } from '../parts/rig';
 import type { Pt } from '../world';
 
 /*
@@ -66,7 +66,13 @@ interface Arm {
   desk?: DeskSlab;
   els: { s: Element | null; u: Element | null; l: Element | null; h: Element | null; fold: Element | null };
   /** The body groups the pose depends on (cached: no selector lookups per frame). */
-  body: { root: Element | null; torso: Element | null; breath: Element | null };
+  body: {
+    root: Element | null;
+    torso: Element | null;
+    chest: Element | null;
+    waist: Element | null;
+    breath: Element | null;
+  };
   /** Cached setters for the joint rotations (no tween per write). */
   set: { u?: (v: number) => void; l?: (v: number) => void; h?: (v: number) => void };
   /** The scene the arm belongs to (skipped while that scene is outside the render window). */
@@ -101,6 +107,8 @@ export function registerArm(
     body: {
       root: document.getElementById(`${rig}-root`),
       torso: document.getElementById(`${rig}-torso`),
+      chest: document.getElementById(`${rig}-chest`),
+      waist: document.getElementById(`${rig}-waist-fold`),
       breath: document.getElementById(`${rig}-breath`),
     },
     set: {},
@@ -251,7 +259,8 @@ const num = (el: Element | null, prop: string, d: number) =>
 function solveArm(arm: Arm, force = false) {
   const { side, hip, targets, state, els } = arm;
   const root = num(arm.body.root, 'rotation', 0);
-  const lean = num(arm.body.torso, 'rotation', 0);
+  // The two spine segments (parts/rig.tsx spineRotations) add up to the pose's lean.
+  const lean = num(arm.body.torso, 'rotation', 0) + num(arm.body.chest, 'rotation', 0);
   const breath = num(arm.body.breath, 'scaleY', 1);
   // Dirty check (perf budget): nothing moved → the arm is already placed.
   const inputs = `${state.from}|${state.to}|${state.t.toFixed(5)}|${state.lift}|${root.toFixed(3)}|${lean.toFixed(3)}|${breath.toFixed(5)}`;
@@ -261,7 +270,9 @@ function solveArm(arm: Arm, force = false) {
   const body: BodyNow = { hip, root, lean };
   const base = side === 'N' ? RIG.shoulderN : RIG.shoulderF;
   const sLocal = { x: base.x, y: base.y * breath };
-  const sWorld = { x: hip.x + rot(sLocal, frame).x, y: hip.y + rot(sLocal, frame).y };
+  const sWorld = upperPoint(hip, root, lean, sLocal);
+  // The stomach compresses as the body leans forward: the waist crease deepens with it.
+  arm.body.waist?.setAttribute('opacity', foldOpacity(lean, 4, 18));
 
   const A = (targets[state.from] ?? targets[state.to])?.at(body);
   const B = targets[state.to]?.at(body);

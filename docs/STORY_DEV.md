@@ -13,8 +13,10 @@ base alternating per section, neon city, failing-tube flicker), the light theme 
 section spacing with HOLDS keeping the story speed, a bigger header title, the desk order PC | MAIN |
 SECONDARY with no overlaps. Pass 8: NO PINNING (scenes tied to the real content sections, trips in the
 gaps), navigation sync (nav jumps show the scene's first frame, nothing replays), a plain SHIP press (all
-burst / shake code deleted), one neon text sign per scene, the neon scrollbar. Awaiting review section by
-section.
+burst / shake code deleted), one neon text sign per scene, the neon scrollbar. Pass 9 (2026-12-05, the
+reimagining pass; decisions in CLAUDE.md): the gravity-grid GROUND under the stage (it now paints the
+floor tones), Pak 2.0 (a reimagined head) with interactive MOODS, the signs set in Tilt Neon, the cursor's
+moving trail removed. Awaiting review section by section.
 
 > The story **spec** (what to build) is [`STORY.md`](../STORY.md) at the repo root, maintained by Mazen.
 > This file is the **how**: architecture, scene contract and legacy inputs. Read CLAUDE.md, STORY.md and
@@ -22,24 +24,26 @@ section.
 
 ## Architecture
 
-| Piece           | File                                | Notes                                                                                                                                                                                                                      |
-| --------------- | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Stage           | `src/story/StoryStage.tsx`          | Fixed, full viewport, `z-story`, `pointer-events: none`, `aria-hidden`. Stacked composited **bands**, each an `<svg viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">` (see Performance). Dimmed below 1024px. |
-| Tuning          | `src/story/config.ts`               | `STORY_SCRUB_SMOOTHING`, `LENIS_LERP`, `STORY_MIN_OWN`, `SIGN_POWER_ON`. `?debug` sliders override the first two.                                                                                                          |
-| Layout frame    | `src/story/layout.ts`               | `#story-frame`: focal box → the story's focal area (right; left in RTL), scaled, mirrored in RTL. `safeRange()` = the visible local x range minus the 4% margins.                                                          |
-| World + camera  | `src/story/world.ts`, `journey.tsx` | Vertical: scene _i_ is a floor at world y = _i_ × 1080. A scrubbed camera pans DOWN between floors while the head travels on the line.                                                                                     |
-| Journey         | `src/story/journey.tsx`             | Builds the ONE `#guide-line` through every head point, the ONE head (`#pak`, always on the line) and the camera.                                                                                                           |
-| Master timeline | `src/story/useStoryProgress.tsx`    | Duration **1** (= story time). Scroll → story time via `lib/scrollMap.ts`, eased over `STORY_SCRUB_SMOOTHING`. Nav jumps. `gsap.matchMedia()` (full/reduced). Rebuilt when the safe range changes.                         |
-| Intro           | `src/story/intro.ts`                | Section 0 part A: time-based, ~3s; the client thinks (hand on chin) in the flicker, then "I've got it!" as the bulb lights. `lenis.stop()` while playing; scrolling skips it.                                              |
-| Pak             | `src/story/pak/PakHead.tsx`         | Port of `legacy/lib/scene/pak/pak_painter.dart` (head) + glasses, "!", brows, talk, "o" mouth, relieved, happy, smile, a velocity `speed` group.                                                                           |
-| Bodies          | `parts/rig.tsx`, `parts/body.tsx`   | `rig.tsx`: kinematics (torso/legs poses `poseTo`, hand shapes, idle groups). `body.tsx`: the drawing (outfits, cel shading, hands, shoes, folds). `skeleton.ts`: bone lengths.                                             |
-| Arm solver      | `src/story/lib/armSolver.ts`        | Per-frame 2-bone IK with joint limits: the timeline tweens each hand's TARGET state (`armTo`), the solver places shoulder, elbow, wrist. Routes hands round the desk edge.                                                 |
-| Pacing          | `lib/scrollMap.ts`, `StorySpacer`   | No pinning: sections + 24 vh gaps in normal flow; story time is mapped onto the real section positions (knots re-measured on every ScrollTrigger refresh).                                                                 |
-| Glide           | `src/story/lib/glide.ts`            | `story.glide` ease (trapezoid speed: 22% ramps, constant glide, peak 1.28× the average) for trips, camera and flights.                                                                                                     |
-| Idle driver     | `src/story/lib/idle.ts`             | One ticker: `value = gate(progress) × amp × wave(time)` on dedicated idle groups.                                                                                                                                          |
-| Flights         | `lib/flight.ts`, `lib/wire.ts`      | Zip: `fly()` along `swerveCurve()` with banking. Shock: `routedPath()` wire + `surgeEase()`. Signal: `arcCurve()` (`lib/swervePath.ts`).                                                                                   |
-| Parts           | `src/story/parts/`                  | `Defs`, `props`, `devices`, `satellite`, `product`, `rooms`, `neon` (NeonStroke / NeonStrip / NeonTextSign, `signPowerOn`, `neonIdles`).                                                                                   |
-| Debug           | `src/story/DebugOverlay.tsx`        | `?debug`: story time, per-scene markers (landing → next landing), slider, detach, story-only, scrub + Lenis lerp sliders, scene windows. `window.__story` (knots, scrollFor, detach, journey…).                            |
+| Piece           | File                                | Notes                                                                                                                                                                                                                          |
+| --------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Stage           | `src/story/StoryStage.tsx`          | Fixed, full viewport, `z-story`, `pointer-events: none`, `aria-hidden`. Stacked composited **bands**, each an `<svg viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">` (see Performance). Dimmed below 1024px.     |
+| Tuning          | `src/story/config.ts`               | `STORY_SCRUB_SMOOTHING`, `LENIS_LERP`, `STORY_MIN_OWN`, `SIGN_POWER_ON`. `?debug` sliders override the first two.                                                                                                              |
+| Layout frame    | `src/story/layout.ts`               | `#story-frame`: focal box → the story's focal area (right; left in RTL), scaled, mirrored in RTL. `safeRange()` = the visible local x range minus the 4% margins.                                                              |
+| World + camera  | `src/story/world.ts`, `journey.tsx` | Vertical: scene _i_ is a floor at world y = _i_ × 1080. A scrubbed camera pans DOWN between floors while the head travels on the line.                                                                                         |
+| Journey         | `src/story/journey.tsx`             | Builds the ONE `#guide-line` through every head point, the ONE head (`#pak`, always on the line) and the camera.                                                                                                               |
+| Master timeline | `src/story/useStoryProgress.tsx`    | Duration **1** (= story time). Scroll → story time via `lib/scrollMap.ts`, eased over `STORY_SCRUB_SMOOTHING`. Nav jumps. `gsap.matchMedia()` (full/reduced). Rebuilt when the safe range changes.                             |
+| Intro           | `src/story/intro.ts`                | Section 0 part A: time-based, ~3s; the client thinks (hand on chin) in the flicker, then "I've got it!" as the bulb lights. `lenis.stop()` while playing; scrolling skips it.                                                  |
+| Pak             | `src/story/pak/PakHead.tsx`         | Pak 2.0 (pass 9): a packet device (cap + 3 LED bytes, antenna, side ports, glass visor, LED-capsule eyes); same 110 × 86 footprint and `pakIds` as the legacy port, plus `jolt`, `face`, `gaze`, mood faces, `zzz`, `antenna`. |
+| Moods           | `src/story/pak/moods.ts`            | Time-based, never scrubbed: gaze (pointer), sleep (408), startled (reconnect), dizzy (429), wink (external link). Owns only groups the timeline never touches. `bytesFlow` = the cap's LED idle loop.                          |
+| Ground          | `components/layout/Ground*`         | Below the stage (`--z-ground`): paints each floor's tone (split behind the slab), the grid at bg parallax + intro zoom, pointer gravity and ping ripples. Fed by `lib/ground.ts` from `makeCamera` and the intro.              |
+| Bodies          | `parts/rig.tsx`, `parts/body.tsx`   | `rig.tsx`: kinematics (torso/legs poses `poseTo`, hand shapes, idle groups). `body.tsx`: the drawing (outfits, cel shading, hands, shoes, folds). `skeleton.ts`: bone lengths.                                                 |
+| Arm solver      | `src/story/lib/armSolver.ts`        | Per-frame 2-bone IK with joint limits: the timeline tweens each hand's TARGET state (`armTo`), the solver places shoulder, elbow, wrist. Routes hands round the desk edge.                                                     |
+| Pacing          | `lib/scrollMap.ts`, `StorySpacer`   | No pinning: sections + 24 vh gaps in normal flow; story time is mapped onto the real section positions (knots re-measured on every ScrollTrigger refresh).                                                                     |
+| Glide           | `src/story/lib/glide.ts`            | `story.glide` ease (trapezoid speed: 22% ramps, constant glide, peak 1.28× the average) for trips, camera and flights.                                                                                                         |
+| Idle driver     | `src/story/lib/idle.ts`             | One ticker: `value = gate(progress) × amp × wave(time)` on dedicated idle groups.                                                                                                                                              |
+| Flights         | `lib/flight.ts`, `lib/wire.ts`      | Zip: `fly()` along `swerveCurve()` with banking. Shock: `routedPath()` wire + `surgeEase()`. Signal: `arcCurve()` (`lib/swervePath.ts`).                                                                                       |
+| Parts           | `src/story/parts/`                  | `Defs`, `props`, `devices`, `satellite`, `product`, `rooms`, `neon` (NeonStroke / NeonStrip / NeonTextSign, `signPowerOn`, `neonIdles`).                                                                                       |
+| Debug           | `src/story/DebugOverlay.tsx`        | `?debug`: story time, per-scene markers (landing → next landing), slider, detach, story-only, scrub + Lenis lerp sliders, scene windows. `window.__story` (knots, scrollFor, detach, journey…).                                |
 
 ## Pacing: scenes tied to content sections (STORY.md "Architecture")
 
@@ -144,25 +148,50 @@ screen-fixed backdrop (base-0) → `#story-frame` → `#story-intro-zoom` → ev
 
 **Adding or replacing a section = one scene file + one entry in `scenes/index.ts`.**
 
-## Pak's head and the guiding line (journey.tsx)
+## Pak's head and the guiding line (journey.tsx, lib/guideLine.ts; Phase 6, 2026-12-06)
 
-- **The line passes exactly through every head point**, and the head never leaves it. Per floor it is a
-  smooth "race-track" sweep built from dense points and joined with **centripetal Catmull-Rom**:
-  1. a run through the body to the right safe edge;
-  2. a half-circle down (radius = drop ÷ 4, ≈ 265);
-  3. a long run back across the whole width, under the content;
-  4. a half-circle at the left safe edge;
-  5. a run into the next body.
-
-  The line passes straight through each neck point (it arrives from the left and leaves to the right,
-  never U-turns). A multi-stop arc (S4) is entered and left along its own tangent.
-  The measured max turn is ≤ 8° per 10 units.
-
-- **Travel**: one `motionPath` tween per floor, from the departure stop (`depart`) to the next dock
-  (`arrive`), with `story.glide`: it accelerates off, glides at a constant speed, then decelerates and
-  **stops exactly on the head point**.
-  The camera pans down in the same window. Tilt follows the path, clamped to ±12°, blended from/to
-  each body's own tilt.
+- **A new line every visit.** One seed per page load (`crypto.getRandomValues`, kept across rebuilds
+  such as a resize or a language switch; `?seed=<n>` pins it for checks and screenshots) feeds
+  `mulberry32`. `?debug` exposes it as `__story.journey.geo.seed` (and `attempt`, `floors`).
+- **It only flows down**, like water: each gap between bodies is traced as a river meander (a
+  "sine-generated" curve): the heading swings to either side of straight down in half-waves,
+  θ(s) = down ± ω·sin(πs/L), with ω < 90°, so it can never climb, and the turn rate ω·π/L is capped
+  (radius ≥ 92 units) by construction. A gap gets 2 to 4 bends with their own side, swing and length;
+  the lengths are solved (one scale per side, a 2 × 2 linear solve) so the meander lands exactly on
+  the next neck point. It passes straight down through every single-stop body, starts at the first
+  body and **ends at the last body** (no tail). The points are resampled evenly (~22 units) and joined
+  with centripetal Catmull-Rom; the two ends get phantom points on the meander's own circle.
+- **Validation**: per floor, the bend count or opening side differs from the floor above, and the
+  run must stay inside the safe margins (up to 60 tries; then the run that strays least). The whole
+  line is then checked (turn < 8.5° per 10 units, never climbing outside a neck arc) and re-rolled
+  (seed + attempt) until it passes. Measured over 300 seeds at 1920 and 1280: every seed passes on
+  its first attempt, worst turn 8.1°. On a phone the safe range is ~650 units wide and the S4 neck
+  arc itself touches its edge, so the margins are best effort there (as the old line was); turns
+  and the downward flow still hold.
+- **The S4 neck arc** (relief … slam) is the one place the line runs sideways and moves a few units
+  up and down: it turns into the arc along the arc's own first direction (a circular turn, R 110, and
+  a 70-unit run), follows the stops, and turns back down the same way. `geo.arcs` holds the vertical
+  ranges where a rise is allowed.
+- **Going down, Pak rides the line.** Each trip tween drives a proxy `{ r }` (GLIDE ease) from the
+  depart stop to the next dock; the head is placed by `place(trip, r)` (MotionPathPlugin
+  `getPositionOnPath` on the line). Tilt leans into the slope (`bankFor`: continuous, level on a
+  horizontal or vertical run, at most ±12°), blended from / to each body's own tilt.
+- **Going up, he flies.** Per trip a free path (`flightCurve`, seeded per visit and trip, never drawn)
+  is traced from the lower body pointing up: 2–3 wide swoops, a full lazy loop (R 90) slotted in at a
+  swoop's end about one flight in three, then over the top of the target (a half-circle hook, R 95:
+  the overshoot) and down onto its neck point. Same proxy `r`; banking up to ±25°; the turn (yaw)
+  faces where he is heading; the flying face (`fly`, `flyBytes`) shows while he is in the air.
+- **Direction is time-based**: `startFlight` (a gsap ticker) watches which way story time moves
+  (a small dead-band ignores jitter) and eases `w` (0 riding, 1 flying) over 0.35 s; the head is
+  `lerp(line(r), flight(r), smoothstep(w))` and is re-placed while `w` moves, so switching direction
+  mid-trip glides from one path to the other (measured: ≤ 23 units per 60 fps frame, the same as
+  plain riding). Both paths share their end points, so a docked head is on its neck point whatever
+  `w` is, and nav jumps still land on the scene's first frame.
+- **The travelled line stays lit** up to the furthest point reached this visit (`furthest`), so flying
+  up never un-draws it.
+- **Travel timing**: from the departure stop (`depart`) to the next dock (`arrive`) with
+  `story.glide`: it accelerates off, glides, then decelerates and **stops exactly on the head point**.
+  The camera pans down in the same window.
 - **Land / depart** only use the inner `squash` / `tilt` groups (landing squash + settle bounce;
   anticipation dip), so the root never leaves the line. Glasses pop in and out with the client role.
 - **In-scene moves** (S4 leans): `ctx.slideHead(from, to, at, dur, ease)` slides the head along the
@@ -274,7 +303,8 @@ Tokens: `src/styles/theme.css` only. The per-scene colour themes are gone.
 - **Neon**: `halo-*` = the palette colours (halo tints only), `core-*` = white-hot cores, `deep-*` = the
   deeper outline for light backgrounds, `tube-*` = core in dark / deep in light. Site glows: `--glow-text`,
   `--glow-cyan`, `--glow-card(-hover)` (headings, links, buttons, card borders, the header edge).
-- **Story**: `ToneWash` paints each floor in its tone (S0 0, S1 1, S2 0, …). The art palette (`night-*`,
+- **Story**: the floors' tones (S0 0, S1 1, S2 0, …) are painted by the GROUND below the stage since pass 9
+  (`ToneWash` is an empty marker kept for the checks), split behind each opaque slab. The art palette (`night-*`,
   `ink`, `cyan`, story-* clothing and props) is fixed in both themes so screens stay dark UI; room
   surfaces (walls, floors, slabs, desks, chairs, shelves, frames) use the themed `env-*` tokens.
 - **Neon city** (`parts/neon.tsx`): `NeonStroke` = bloom + halo + core, no filters. Per floor:
@@ -309,9 +339,24 @@ Tokens: `src/styles/theme.css` only. The per-scene colour themes are gone.
   scrollbar drives the page and Lenis follows; pressing it draws no cursor ink.
 - **Light theme toggle**: `state/theme.ts` + the header button (`data-theme-toggle`); `index.html` applies
   the saved theme before first paint.
-- **Cursor ink**: electric cyan (`halo-cyan`; `deep-cyan` on light).
+- **Cursor ink**: electric cyan (`halo-cyan`; `deep-cyan` on light). Drawing only since pass 9 (the moving trail
+  is gone); the canvas is `canvas[data-ink]`.
+- **Sign face** (pass 9): `SignText` uses Tilt Neon (letters drawn as tubes, weight 400) instead of the display
+  face; the text is never baked (`data-unmirror`).
 
 ## Bodies and arms (`parts/rig.tsx`, `parts/body.tsx`, `parts/rooms.tsx`, `lib/armSolver.ts`, `lib/idle.ts`)
+
+### The full body rig (Phase 4, 2026-12-06; STORY.md "FULL BODY RIG")
+
+One connected skeleton: pelvis (`root`) > **lower spine** (`torso`, rotates `lean × 0.4` at the hip:
+stomach, waist, hips of the clothes) > mid-spine `RIG.spine.mid` > **upper spine** (`chest`, rotates
+`lean × 0.6`: chest, shoulder line, collar, neck stub, breathing, far arm) > neck; legs from the hip
+joints; arms from the shoulders on the upper spine. A pose keeps ONE `lean` (`spineRotations` splits
+it), so scenes are unchanged. The kinematics follow the chain: `upperPoint` / `toUpper` (`rig.tsx`)
+for the neck, the head point, the shoulders and the arm IK, and the arm solver reads torso + chest. The
+torso is drawn twice from the same paths, clipped at the waist (the upper part overlaps the cut by 18,
+so no seam opens at any lean); front waist creases (`-waist-fold`) deepen with the lean. The near arm
+has the twin chain `root-n > torso-near > chest-near`.
 
 ### Body and clothing detail (pass 5, `parts/body.tsx`)
 
@@ -346,12 +391,12 @@ heart-pink, jeans, jeans-hi, leather, sole-light, skin-hi, shadow}`.
 
 The near arm (N) is the right / front arm, the far arm (F) the left / back arm (RTL mirrors the frame, so
 the order flips with it). `Rig` draws everything except the near arm; `<RigNear>` draws the near arm in
-the scene's **`Near` layer, above Pak's head**, inside a twin chain `root-n > torso-near` (poseTo,
-setPose and the root idle drive both twins). The far arm stays inside the torso group, behind the torso
-and the head. Head-touching targets keep the near forearm off the face: S2 now has the near hand on the
-keys and the **far** hand on the side of the head (behind it, the fingers peeking out past the back of
-the skull); S4's near hand sits high on the back of the skull, so its forearm crosses the header, not
-the eyes.
+the scene's **`Near` layer, above Pak's head**, inside a twin chain `root-n > torso-near > chest-near`
+(poseTo, setPose and the root idle drive both twins). The far arm stays inside the chest group, behind
+the torso and the head. Head-touching targets keep the near forearm off the face: S2 (Phase 4, STORY.md)
+has the **near** (right) hand on top of the head (`headTop`, in front of it, fingers back over the cap)
+with the small scratch, and the **far** (left) hand typing; S4's near hand sits high on the back of the
+skull, so its forearm crosses the header, not the eyes.
 
 - Every joint is `translate > idle group (-i, ticker) > pose group`. The timeline poses only the root,
   torso and legs (`poseTo`, `setPose`); **arm joints are written only by the arm solver**.
@@ -414,6 +459,10 @@ the eyes.
 - The scrub smoothing only eases how fast the timeline reaches a progress; the frame AT a progress is
   identical in both directions (the check script asserts it, bursts included).
 - The layout frame is separate and not animated. Idle channels only touch dedicated idle groups.
+- Two deliberate, spec'd exceptions (STORY.md "Pak's head and the guiding line"): going up, Pak flies
+  instead of riding (`w`, time-based, see above), and the travelled glow keeps the furthest point
+  reached. With story time moving one way the frame at a progress is still exact; the checks detach
+  the timeline, so `w` stays 0 there.
 
 ### Deliberate exceptions to "transforms and opacity only"
 
@@ -458,7 +507,7 @@ per-limb images), which changes the art pipeline.
 ## Verifying
 
 `npm run build && npx vite preview --port 4173`, then
-`node scripts/shoot-story.mjs [base] [outDir] [all|shots|checks|pacing|feel]`:
+`node scripts/shoot-story.mjs [base] [outDir] [all|shots|checks|line|pacing|feel]`:
 
 - **shots**:
   - the intro (chin in the flicker, "aha", hand to the desk);
@@ -472,11 +521,16 @@ per-limb images), which changes the art pipeline.
 - **checks** (1280/1920 × EN/AR; `CHECK_TAGS=en-1920` to run one):
   - the head on the line (< 2 units) and stopped exactly on every stop; one head;
   - line + flights smooth (< 9° per 10 units) and, with the head, inside the 4% margins;
+  - the line never climbs outside a neck arc, and runs from the first body to the last (< 1 unit);
   - identical replay, forward / backward / jumps, of the head, flights, letters, the SHIP glow, signs, code lines,
     and screens; tone order; devices clear;
   - **arms**, every 0.001 of progress: bone lengths 92 / 82 from the joints' screen positions
     (< 0.5), elbow 0–145°, shoulder and wrist limits, hands on contact targets (< 2 units), no arm
     segment through a desk slab.
+- **line** (also part of `checks`), at 1920: five fresh reloads give five different lines, every one
+  smooth, flowing down and inside the margins; then a direction switch mid-trip (scrolling, no
+  timeline jumps): riding on the line, flying off it going up (> 20 units), back on it going down,
+  and no frame moving the head more than 90 units (normalised to 60 fps).
 - **pacing** (also part of `checks`), at 1920, 1280 and 375: scroll per section and per trip / flight
   through the section map, and the worst horizontal move per 100px wheel step (reported).
 - **checks (pass 5)**: `armLayers` (every `-armN-u` painted after `#pak`, every `-armF-u` before it) and
@@ -563,3 +617,69 @@ Experience → Contact → Footer. (Approach is hidden for now; turning it on jo
 - **WIP scenes (uncommitted, in `../My_portfolio`):** `hero_desk_scene.dart` (a lightbulb glows above
   the client at a desk with a monitor; Pak's head lifts off to join the path; an electric arc runs
   from the monitor to a satellite), `server_room_scene.dart`, and `dev_desk_scene.dart`.
+
+## Pass 9 notes (2026-12-05)
+
+- **Ground geometry** (`lib/ground.ts`): a mid-layer point at world y Y is on screen at
+  `cy + ppu · (Y − camY − FOCAL_CY)`; the walls (and the grid) pan at 0.6×. The tone split between floor i
+  and i + 1 is a gradient across the opaque band `i·H + 840 … (i+1)·H + 14`, so it is never visible on
+  desktop and stays soft through the 45% stage opacity below 1024px.
+- **Moods vs the timeline**: the timeline drives `eyes / blink / pupils / happy / smile / talk / mouthO /
+brows / relieved / glasses / headset / exclaim / squash / tilt / speed / antenna`; moods drive `jolt /
+face / gaze / mood faces / zzz / antenna-m / bytes`. No group is written by both.
+- **Antenna**: scrubbed follow-through on every depart (lags, springs back) and landing (keeps moving,
+  settles), deterministic like every other trip tween.
+- **Icons**: since Phase 2 they come from the 3D model (`npm run pak:sprites`, see "3D Pak" below).
+- **Contact sheet**: `node scripts/pak-sheet.mjs [out.png] [scale]` renders every expression and mood.
+- **Re-bake** after scene-art changes: `npm run bake` (done for pass 9: 271 runs, 560 files).
+- **Ground cost**: lines are sampled densely only near the well (16 px steps, out to 2.45 R) or a
+  ripple (9 px); the glow pass is clipped to the well's box; on LOW, scrolling releases the well (it
+  pulls again 180 ms after the camera rests). The camera hands the ground its y snapped exactly like
+  the bg bands (`makeCamera`), so grid and walls move in lockstep and the ground sleeps as soon as
+  the walls stop (the smoothed scrub's sub-pixel tail no longer redraws it). `perf-trace.mjs ablate`
+  has a `no-ground` variant (`ABLATE_ONLY=base,no-ground,no-cursor` runs a subset). At 6× CPU over
+  S1 → S4 with a resting pointer: 34 fps with the grid vs 41 without before these changes, 37.5 vs
+  40 after; with no pointer the grid costs nothing measurable.
+- **Gaze cost**: reading the eyes' box after the frame's writes forces a style + layout pass, so the
+  aim is re-measured at ~15 Hz (the eyes ease over 0.45 s anyway); off on LOW.
+- **Section positions come from layout** (`lib/layoutTop.ts`, offsetTop chains) in the scroll map and
+  the scroll spy, never getBoundingClientRect: the knots are first measured at the boot hand-off,
+  while the intro holds the content 24px lower (`[data-intro-hide]` transform), and a transform
+  triggers no re-measure, so rect-based knots stayed 24px off after the intro (found by the
+  `check-pass8.mjs map` check at 1280 once a late font swap stopped refreshing them by accident). The
+  intro also refreshes ScrollTrigger and the scroll store once its content transition is over (page
+  range, debug markers).
+- **Display face loading**: Unbounded is fetched at the boot hand-off (`lib/displayFont.ts`, called
+  from `App.tsx` when the story is ready), not with the page: nothing on the first screen needs it and
+  it used to compete with the first paint. `'Unbounded Fallback'` (`global.css`: local Arial / Arial
+  Bold with `size-adjust` and metric overrides from `node scripts/font-fallback.mjs`) breaks the same
+  lines meanwhile. Before it, the late swap re-wrapped the mobile hero name and pushed the About
+  teaser down (CLS 0.098 → 0). The 404 page still imports Unbounded statically (its heading is the
+  page).
+
+## 3D Pak (Phase 2, 2026-12-06)
+
+- **One shared model**: `src/pak3d/pakModel.ts` (generated by img2threejs from `.img2threejs/`, now
+  with the glasses and headset components); layers by component id in `src/pak3d/parts.ts`. The 404
+  page renders it live (accessories hidden); everywhere else Pak is pre-rendered.
+- **Sprites**: `npm run pak:sprites` (`scripts/pak-sprites.mjs` → dev page `tools/pak-render.html` →
+  `src/pak3d/render.ts`, orthographic so model units map exactly onto PakHead's SVG units) writes one
+  image per layer (base, antenna, glasses, headset) and turn angle (−30, −15, 0, +15, +30) to
+  `src/assets/pak/`, the per-angle placements of the live LED face / bytes / antenna pivot to
+  `src/pak3d/sprites.json`, and the site icons (replacing `scripts/icons.mjs`). Accessories render with
+  the head as a depth mask. One image per angle, not a strip atlas: an atlas clipped to a frame
+  repainted the whole strip whenever the head moved.
+- **PakHead**: the vector shell, cap, visor, ports and antenna are replaced by the sprite images; the
+  LED face, moods and bytes stay live 2D, inside `yaw-face` / `yaw-cap` groups that get each angle's
+  fit (scaleX + x). Every `pakIds` group, the footprint and the head point are unchanged. New `fly` /
+  `flyBytes` groups (the flying face, for the free flight).
+- **Turning** (`story/pak/sprites.ts`, `journey.tsx`): a turn is an opacity step between a layer's
+  images. Docked, Pak faces the role's resting angle (client 0°, ops +15°, developer +30° toward the
+  monitor); travelling, the angle follows the path's heading (stepped), pinned to the resting angles at
+  both ends of a trip so scrubbing back is exact.
+- **Review sheet**: `tools/pak-review.html` (`src/pak3d/review.tsx`): every angle, face, mood and accessory.
+- **img2threejs gates**: the head still passes Tier 1 (IoU 0.94, scale Δ 0.03); the colour gate flags
+  only the accessory parts, which the accessory-free reference cannot score (reviewed visually).
+- **Tooling note**: Chrome 158 crashes headless pages on a large detached jump of the debug timeline
+  (`window.__story.timeline.progress(x)`), on old and new builds alike; capture scripts scroll to the
+  matching position instead (invert `__story.knots()`).

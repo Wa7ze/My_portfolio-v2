@@ -65,8 +65,8 @@ function expectedStrings(locale) {
   for (const p of projects) {
     push(`project.${p.slug}.endpoint`, `GET/projects/${p.slug}`);
     push(`project.${p.slug}.title`, p.title);
-    push(`project.${p.slug}.summary`, p.summary);
-    push(`project.${p.slug}.overview`, p.overview);
+    push(`project.${p.slug}.summary`, p.summary[locale]);
+    push(`project.${p.slug}.overview`, p.overview[locale]);
     push(`project.${p.slug}.json`, projectJson(p));
     push(`project.${p.slug}.time`, wire.responseTime(responseTimeMs(p.slug)));
     for (const tag of p.tags) push(`project.${p.slug}.tag`, tag);
@@ -102,6 +102,9 @@ ctx.on('request', (r) => /googletagmanager|google-analytics/.test(r.url()) && ga
 
 async function freshPage(url = BASE, opts = {}) {
   const page = await ctx.newPage();
+  // The language is remembered (localStorage, shared by this context): every fresh page starts in
+  // English unless a check keeps it on purpose.
+  if (!opts.keepLocale) await page.addInitScript(() => localStorage.removeItem('locale'));
   if (opts.clock) await page.clock.install();
   await page.goto(url, { waitUntil: 'networkidle' });
   if (!opts.clock) {
@@ -127,7 +130,15 @@ const scrollThrough = async (page) => {
 // 1 + 2: text and links, per locale
 for (const locale of ['en', 'ar']) {
   const page = await freshPage();
-  if (locale === 'ar') await page.getByRole('button', { name: 'AR', exact: true }).first().click();
+  if (locale === 'ar') {
+    await page.getByRole('button', { name: 'AR', exact: true }).first().click();
+    // The switch animates (lib/localeMorph.ts): wait for it to land.
+    await page.waitForFunction(
+      () => document.documentElement.dir === 'rtl' && !document.documentElement.dataset.morphing,
+      null,
+      { timeout: 8000 },
+    );
+  }
   await check(
     `text-${locale}`,
     'html lang/dir',
@@ -172,7 +183,7 @@ for (const locale of ['en', 'ar']) {
     const hrefs = await page.$$eval('a[href]', (as) => as.map((a) => a.getAttribute('href')));
     const want = [
       ...socialLinks.map((s) => s.url),
-      ...projects.map((p) => p.githubUrl),
+      ...projects.filter((p) => p.githubUrl).map((p) => p.githubUrl),
       ...[...featuredCertificates, ...otherCertificates].filter((c) => c.url).map((c) => c.url),
       links.cv,
       ...navSections.map((s) => `#${s.hash}`),
@@ -246,7 +257,7 @@ for (const locale of ['en', 'ar']) {
   );
   await page.waitForTimeout(1600);
   const top = await page.evaluate(() => document.getElementById('projects').getBoundingClientRect().top);
-  check('interaction', '"See My Work" scrolls to #projects', Math.abs(top) < 40, `top=${top}`);
+  check('interaction', '"See Projects" scrolls to #projects', Math.abs(top) < 40, `top=${top}`);
   check('interaction', 'hash becomes #projects', (await page.evaluate(() => location.hash)) === '#projects');
 
   // Nav click + active state
@@ -266,16 +277,63 @@ for (const locale of ['en', 'ar']) {
   );
 
   // Lightbox on a certificate
+  // Pak TV: the picture shows on Pak's face once he has flown in (components/ui/Lightbox.tsx).
   await page.getByRole('button', { name: /View full size: Bachelor/ }).click();
-  await page.waitForTimeout(300);
-  check('interaction', 'certificate lightbox opens', await page.locator('dialog[open] img').isVisible());
-  const first = await page.locator('dialog[open] img').getAttribute('alt');
+  await page.waitForTimeout(1300);
+  const shown = page.locator('dialog[open] [data-current] img');
+  check('interaction', 'certificate lightbox opens', await shown.isVisible());
+  const first = await shown.getAttribute('alt');
+  check(
+    'interaction',
+    'lightbox power button is focused',
+    await page.evaluate(() => document.activeElement?.classList.contains('tv-btn') ?? false),
+  );
+  // Zoom: a click zooms the picture in (and again back to fit); Ctrl + wheel zooms the picture, never
+  // the page; skipping to another picture resets the zoom.
+  const scaleNow = () =>
+    page.evaluate(() => {
+      const el = document.querySelector('dialog[open] .tv-slide[data-current] .tv-zoom');
+      return el ? new DOMMatrix(getComputedStyle(el).transform).a : 0;
+    });
+  const pic = await page.locator('dialog[open] .tv-slide[data-current]').boundingBox();
+  await page.mouse.click(pic.x + pic.width * 0.7, pic.y + pic.height * 0.3);
+  await page.waitForTimeout(450);
+  const zIn = await scaleNow();
+  await page.mouse.click(pic.x + pic.width / 2, pic.y + pic.height / 2);
+  await page.waitForTimeout(450);
+  const zOut = await scaleNow();
+  check(
+    'interaction',
+    'lightbox click zooms in and back out',
+    zIn > 2 && Math.abs(zOut - 1) < 0.01,
+    `${zIn} → ${zOut}`,
+  );
+  await page.keyboard.down('Control');
+  for (let i = 0; i < 3; i++) await page.mouse.wheel(0, -120);
+  await page.keyboard.up('Control');
+  await page.waitForTimeout(200);
+  const zWheel = await scaleNow();
+  const pageZoom = await page.evaluate(() => visualViewport.scale);
+  check(
+    'interaction',
+    'lightbox Ctrl + wheel zooms the picture, not the page',
+    zWheel > 1.5 && pageZoom === 1,
+    `${zWheel}, page ${pageZoom}`,
+  );
   await page.keyboard.press('ArrowRight');
-  const second = await page.locator('dialog[open] img').getAttribute('alt');
+  await page.waitForTimeout(600);
+  const second = await page.locator('dialog[open] [data-current] img').getAttribute('alt');
   check('interaction', 'lightbox ArrowRight steps', first !== second, `${first} → ${second}`);
+  check('interaction', 'lightbox a new picture arrives fitted', Math.abs((await scaleNow()) - 1) < 0.01);
   await page.screenshot({ path: 'screenshots/new/feature-lightbox.png' });
   await page.keyboard.press('Escape');
+  await page.waitForTimeout(1300);
   check('interaction', 'lightbox Esc closes', (await page.locator('dialog[open]').count()) === 0);
+  check(
+    'interaction',
+    'lightbox gives the story head back',
+    await page.evaluate(() => document.getElementById('pak')?.style.visibility !== 'hidden'),
+  );
 
   // Project expand / collapse
   const toggle = page.getByRole('button', { name: /GET \/projects\/helpdesk-system/ });
@@ -288,7 +346,7 @@ for (const locale of ['en', 'ar']) {
   check(
     'interaction',
     'overview visible when expanded',
-    await page.getByText(projects[0].overview.slice(0, 40)).isVisible(),
+    await page.getByText(projects[0].overview.en.slice(0, 40)).isVisible(),
   );
   await page.getByRole('button', { name: /GET \/projects\/outfitly-app/ }).click();
   check(
@@ -342,14 +400,17 @@ for (const locale of ['en', 'ar']) {
   // Redirect badge on an external link (popup opens)
   const popup = ctx.waitForEvent('page');
   await page.getByRole('link', { name: /Wa7ze/ }).first().click();
+  // The badge lives ~1.1 s: look for it right away, not after the popup round trip.
+  const redirectBadge = await page
+    .getByText(wire.badges.redirect)
+    .first()
+    .waitFor({ state: 'visible', timeout: 1000 })
+    .then(() => true)
+    .catch(() => false);
   const pop = await popup;
   check('interaction', 'GitHub tile opens new tab', pop.url().includes('github.com/Wa7ze'));
   await pop.close();
-  check(
-    'interaction',
-    'redirect badge "301 Moved Permanently"',
-    await page.getByText(wire.badges.redirect).first().isVisible(),
-  );
+  check('interaction', 'redirect badge "301 Moved Permanently"', redirectBadge);
 
   // Teardown at the end of the page
   await scrollBottom(page);
@@ -510,11 +571,21 @@ for (const locale of ['en', 'ar']) {
   await dbg.waitForTimeout(1500);
   const midY = await dbg.evaluate(() => scrollY);
   const prog = Number((await dbg.locator('text=progress').locator('span').textContent()) ?? 0);
+  // Scenes are tied to the sections (story/lib/scrollMap.ts), so mid-page is not story time 0.5: the
+  // expected time comes from the story's own knots at this scroll position.
+  const want = await dbg.evaluate((y) => {
+    const { s, t } = window.__story.knots();
+    if (y <= s[0]) return t[0];
+    for (let i = 1; i < s.length; i++)
+      if (y <= s[i])
+        return s[i] > s[i - 1] ? t[i - 1] + ((t[i] - t[i - 1]) * (y - s[i - 1])) / (s[i] - s[i - 1]) : t[i];
+    return t[t.length - 1];
+  }, midY);
   check(
     'story',
-    'master timeline follows scroll (≈0.5 at mid-page)',
-    Math.abs(prog - 0.5) < 0.05,
-    `progress=${prog}`,
+    'master timeline follows scroll (mid-page = the scroll map time)',
+    Math.abs(prog - want) < 0.02,
+    `progress=${prog} expected=${want.toFixed(4)}`,
   );
   await dbg.getByRole('checkbox', { name: 'detach from scroll' }).check();
   const box = await dbg.getByRole('slider', { name: 'Scrub master timeline' }).boundingBox();
@@ -841,6 +912,68 @@ console.log(
   'external non-2xx (informational):',
   failedRequests.filter((u) => !u.includes(new URL(BASE).host)).join(', ') || 'none',
 );
+
+// 5: the language is remembered, switches land cleanly, and a header jump builds what it shows
+{
+  const page = await freshPage(BASE, { keepLocale: true });
+  await page.evaluate(() => localStorage.removeItem('locale'));
+  await page.getByRole('button', { name: 'AR', exact: true }).first().click();
+  await page.waitForFunction(
+    () => document.documentElement.dir === 'rtl' && !document.documentElement.dataset.morphing,
+    null,
+    {
+      timeout: 8000,
+    },
+  );
+  const landed = await page.evaluate(
+    (title) =>
+      document.querySelector('#about h2')?.textContent === title && localStorage.getItem('locale') === 'ar',
+    ui.ar.nav.about,
+  );
+  check(
+    'language',
+    'switching to Arabic lands on the real Arabic text (no glitch left), and is saved',
+    landed,
+  );
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.waitForTimeout(1500);
+  check(
+    'language',
+    'a refresh stays in Arabic',
+    await page.evaluate(
+      () => document.documentElement.lang === 'ar' && document.documentElement.dir === 'rtl',
+    ),
+  );
+  await page.evaluate(() => localStorage.removeItem('locale'));
+  await page.close();
+}
+for (const vp of [
+  { width: 1280, height: 800 },
+  { width: 1920, height: 1080 },
+]) {
+  const page = await freshPage(BASE);
+  await page.setViewportSize(vp);
+  await page
+    .getByRole('navigation', { name: 'Primary' })
+    .getByRole('link', { name: ui.en.nav.about })
+    .click();
+  await page.waitForTimeout(4500);
+  const stuck = await page.evaluate(() =>
+    [...document.querySelectorAll('#about [data-bu]')]
+      .filter((e) => {
+        const r = e.getBoundingClientRect();
+        return r.top < innerHeight && r.bottom > 0 && e.dataset.bu === 'ready';
+      })
+      .map((e) => e.textContent.trim().slice(0, 30)),
+  );
+  check(
+    'build-ins',
+    `About from the header builds every visible piece (${vp.width})`,
+    stuck.length === 0,
+    stuck.join(' | '),
+  );
+  await page.close();
+}
 
 await browser.close();
 const failed = results.filter((r) => !r.ok);

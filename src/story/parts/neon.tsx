@@ -165,15 +165,15 @@ function SignText({
     x,
     y,
     fontSize: FONT,
-    fontWeight: 700,
+    fontWeight: 400,
     textLength: line.length * ADV,
     lengthAdjust: 'spacing' as const,
-    className: 'font-display',
+    className: 'font-neon',
     strokeLinejoin: 'round' as const,
   };
   if (off)
     return (
-      <text {...common} className="fill-none stroke-night-600 font-display" strokeWidth={2.4}>
+      <text {...common} className="fill-none stroke-night-600 font-neon" strokeWidth={2.4}>
         {line}
       </text>
     );
@@ -182,25 +182,16 @@ function SignText({
     <>
       <text
         {...common}
-        className={`fill-none font-display stroke-halo-${s.neon}`}
+        className={`fill-none font-neon stroke-halo-${s.neon}`}
         strokeWidth={14}
         opacity={0.12}
       >
         {chars(fl)}
       </text>
-      <text
-        {...common}
-        className={`fill-none font-display stroke-halo-${s.neon}`}
-        strokeWidth={6}
-        opacity={0.4}
-      >
+      <text {...common} className={`fill-none font-neon stroke-halo-${s.neon}`} strokeWidth={6} opacity={0.4}>
         {chars(fl)}
       </text>
-      <text
-        {...common}
-        className={`font-display fill-tube-${s.neon} stroke-tube-${s.neon}`}
-        strokeWidth={0.8}
-      >
+      <text {...common} className={`font-neon fill-tube-${s.neon} stroke-tube-${s.neon}`} strokeWidth={0.8}>
         {chars(fl)}
       </text>
     </>

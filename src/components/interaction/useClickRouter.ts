@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { wire } from '../../content/strings';
+import { emitPakMood } from '../../lib/events';
 import { useEffects } from '../../state/effects';
 
 const MOVE_THRESHOLD = 8;
@@ -69,6 +70,7 @@ export function useClickRouter(): void {
       if (stamps.length > RATE_MAX) {
         addBadge(e.clientX, e.clientY, `429 ${wire.badges.tooMany}`, true);
         showToast(wire.toasts.rateLimited, true);
+        emitPakMood('dizzy');
         return;
       }
       addPing(e.clientX, e.clientY, pickPingLabel());

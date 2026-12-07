@@ -69,7 +69,8 @@ export default function Terminal({ onClose }: { onClose: () => void }) {
       case 'cat': {
         const p = projects.find((x) => x.slug === rest);
         if (!p) print(T.noSuchProject(rest));
-        else print(`${p.title} — ${p.summary}`, T.repo(p.githubUrl));
+        else if (p.githubUrl) print(`${p.title} — ${p.summary.en}`, T.repo(p.githubUrl));
+        else print(`${p.title} — ${p.summary.en}`);
         break;
       }
       case 'cd':

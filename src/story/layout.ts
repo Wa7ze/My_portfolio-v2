@@ -85,6 +85,27 @@ export function safeRange(
   return { min: f.visible.min + inset, max: f.visible.max - inset };
 }
 
+/** While the language switch swings the scene round, its text keeps the old reading direction. */
+let textRtlHold: boolean | null = null;
+
+/** Real text must never read mirrored: counter-flip it around its own centre. */
+function applyUnmirror(rtl: boolean) {
+  const flip = textRtlHold ?? rtl;
+  document.querySelectorAll<SVGGElement>('[data-unmirror]').forEach((el) => {
+    const cx = Number(el.dataset.unmirror);
+    el.setAttribute('transform', flip ? `matrix(-1 0 0 1 ${2 * cx} 0)` : '');
+  });
+}
+
+/**
+ * Holds the story's text in the old reading direction (lib/localeMorph.ts: until the swinging scene is
+ * edge-on), or releases it (null) to follow the page again.
+ */
+export function holdTextMirror(rtl: boolean | null): void {
+  textRtlHold = rtl;
+  applyUnmirror(document.documentElement.dir === 'rtl');
+}
+
 /** Applies the frame now and on every resize / `dir` change. Returns a cleanup function. */
 export function attachFrame(): () => void {
   const apply = () => {
@@ -96,11 +117,7 @@ export function attachFrame(): () => void {
     const changed = next.transform !== current?.transform;
     current = next;
     if (changed) frames.forEach((f) => f.setAttribute('transform', next.transform));
-    // Real text must never read mirrored: counter-flip it around its own centre.
-    document.querySelectorAll<SVGGElement>('[data-unmirror]').forEach((el) => {
-      const cx = Number(el.dataset.unmirror);
-      el.setAttribute('transform', rtl ? `matrix(-1 0 0 1 ${2 * cx} 0)` : '');
-    });
+    applyUnmirror(rtl);
     frameListener?.();
   };
   apply();

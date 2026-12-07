@@ -77,6 +77,10 @@
   /* ---------------------------------------------------------------- STORY ART (fixed)
    * The illustration's own palette: identical in both themes (screens stay dark UI). */
   --color-night-950: #0c0c10;
+  /* Pak TV's head buttons (graphite knobs, components/ui/Lightbox.tsx). */
+  --color-tv-knob-hi: #3a3a44;
+  --color-tv-knob: #16161b;
+  --color-tv-knob-lip: #08080a;
   --color-night-900: #121217;
   --color-night-800: #18181e;
   --color-night-700: #23232b;
@@ -142,24 +146,30 @@
   --color-transparent: transparent;
   --color-current: currentColor;
 
-  /* Typography */
-  --font-display: 'Space Grotesk Variable', 'IBM Plex Sans Arabic', ui-sans-serif, system-ui, sans-serif;
+  /* Typography (user decision 2026-12-05). Display: Unbounded, rounded and wide like Pak's packet and
+     the neon tubes; Arabic display falls through to Alexandria. Neon: Tilt Neon, letters drawn as
+     neon tubes (the header brand and the story's signs). */
+  --font-display:
+    'Unbounded Variable', 'Unbounded Fallback', 'Alexandria Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-neon: 'Tilt Neon', 'Alexandria Variable', ui-sans-serif, system-ui, sans-serif;
   --font-body: 'Space Grotesk Variable', 'IBM Plex Sans Arabic', ui-sans-serif, system-ui, sans-serif;
   --font-mono:
     'JetBrains Mono Variable', 'IBM Plex Sans Arabic', ui-monospace, 'SFMono-Regular', Menlo, Consolas,
     monospace;
 
   /* Fluid type scale (min at 375px viewport → max at 1440px) */
-  --text-display: clamp(2.75rem, 1.6rem + 4.9vw, 5.5rem);
-  --text-display--line-height: 1.02;
-  --text-display--letter-spacing: -0.03em;
-  /* Header brand (pass 7: noticeably bigger; 18px on phones → 26px from 1280px) */
-  --text-brand: clamp(1.125rem, 0.9rem + 0.9vw, 1.625rem);
+  /* Display: Unbounded is wide, so the scale tops out lower than the old grotesk's. */
+  --text-display: clamp(2.375rem, 1.35rem + 4.1vw, 4.75rem);
+  --text-display--line-height: 1.04;
+  --text-display--letter-spacing: -0.035em;
+  /* Header brand, set in the neon-tube face (Tilt Neon: one light weight, so a step bigger than the
+     pass-7 bold grotesk; 20px on phones → 30px on wide screens). */
+  --text-brand: clamp(1.25rem, 0.95rem + 1.1vw, 1.875rem);
   --text-brand--line-height: 1.1;
-  --text-h1: clamp(1.75rem, 1.35rem + 1.7vw, 2.75rem);
-  --text-h1--line-height: 1.1;
-  --text-h2: clamp(1.5rem, 1.25rem + 1.1vw, 2.25rem);
-  --text-h2--line-height: 1.15;
+  --text-h1: clamp(1.625rem, 1.25rem + 1.55vw, 2.5rem);
+  --text-h1--line-height: 1.12;
+  --text-h2: clamp(1.375rem, 1.15rem + 0.95vw, 2rem);
+  --text-h2--line-height: 1.18;
   --text-h3: clamp(1.15rem, 1.05rem + 0.45vw, 1.4rem);
   --text-h3--line-height: 1.3;
   --text-lead: clamp(1.05rem, 0.98rem + 0.35vw, 1.25rem);
@@ -199,6 +209,8 @@
   --ease-out-cubic: cubic-bezier(0.33, 1, 0.68, 1);
   --ease-in-out-cubic: cubic-bezier(0.65, 0, 0.35, 1);
   --ease-back: cubic-bezier(0.34, 1.56, 0.64, 1);
+  /* An entrance settling: fast out, long soft landing, no overshoot. */
+  --ease-enter: cubic-bezier(0.22, 1, 0.36, 1);
 
   /* Breakpoints (Tailwind defaults kept explicit for the 375/768/1280/1920 test widths) */
   --breakpoint-sm: 40rem;
@@ -210,15 +222,23 @@
 
 /* Z-index layers and non-Tailwind motion values, exposed as CSS variables. */
 :root {
-  --z-story: 0;
+  /* The one z-index scale (bottom → top). The gravity-grid ground sits below the story stage. The
+     cursor and its pings (effects) top the scale AND live in the browser's top layer
+     (lib/topLayer.ts), so they also stay above modal dialogs such as the image viewer. */
+  --z-ground: 0;
+  --z-story: 1;
   --z-content: 10;
   --z-nav: 40;
-  --z-effects: 50;
-  --z-grain: 60;
-  --z-cursor: 70;
+  /* The page's own scrollbar (NeonScrollbar): above the content and nav, under the grain and cursor. */
+  --z-scrollbar: 42;
+  --z-consent: 45;
+  --z-grain: 50;
   --z-terminal: 80;
+  --z-debug: 85;
   --z-skip: 90;
   --z-boot: 100;
+  --z-effects: 105;
+  --z-cursor: 110;
 
   --dur-press: 90ms;
   --dur-handshake: 300ms;
@@ -274,6 +294,7 @@
   --sb-halo-hi: rgb(0 240 255 / 0.42);
   --sb-edge: rgb(0 240 255 / 0.35);
   --sb-thumb: #9fdfe6;
+  --sb-spot: rgb(0 0 0 / 0.92);
 }
 
 /* ---------------------------------------------------------------- light theme
@@ -344,6 +365,7 @@
   --sb-halo-hi: rgb(0 240 255 / 0.5);
   --sb-edge: rgb(0 101 122 / 0.75);
   --sb-thumb: #3f8f9c;
+  --sb-spot: rgb(4 30 38 / 0.62);
 }
 
 /* Below 1024px the content is full width: the story plays behind it, dimmed, and panels get a

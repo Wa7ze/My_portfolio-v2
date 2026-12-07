@@ -1,3 +1,4 @@
+import { preloadLocaleFonts } from '../../lib/localeMorph';
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { navSections } from '../../content/sections';
 import { wire } from '../../content/strings';
@@ -50,6 +51,9 @@ export function NavBar() {
           lang={l}
           aria-pressed={locale === l}
           onClick={() => setLocale(l)}
+          // Its faces start loading before the click, so the switch never waits for them.
+          onPointerEnter={() => void preloadLocaleFonts(l)}
+          onFocus={() => void preloadLocaleFonts(l)}
           className={`rounded-sm border px-2.5 py-1 label-mono transition-colors ${
             locale === l
               ? 'border-neon bg-neon text-on-neon'
@@ -102,7 +106,7 @@ export function NavBar() {
             onPointerUp={() => window.clearTimeout(pressTimer.current)}
             onPointerLeave={() => window.clearTimeout(pressTimer.current)}
             onContextMenu={(e) => longPressed.current && e.preventDefault()}
-            className="brand-neon font-display text-brand font-bold tracking-tight whitespace-nowrap text-fg select-none"
+            className="brand-neon font-neon text-brand whitespace-nowrap text-fg select-none"
           >
             <span
               className="me-2 inline-block size-2 rounded-pill bg-warm align-middle shadow-glow-amber"
@@ -128,8 +132,8 @@ export function NavBar() {
                       {s.navKey && t.nav[s.navKey]}
                       <span
                         aria-hidden="true"
-                        className={`absolute inset-x-0 -bottom-0.5 mx-auto h-0.5 w-4 rounded-pill bg-neon transition-transform duration-150 ${
-                          isActive ? 'scale-x-100' : 'scale-x-0'
+                        className={`absolute inset-x-0 -bottom-0.5 mx-auto h-0.5 w-4 rounded-pill transition-transform duration-150 ${
+                          isActive ? 'scale-x-100 bg-neon' : 'scale-x-0 bg-fg-3 group-hover:scale-x-100'
                         }`}
                       />
                     </a>

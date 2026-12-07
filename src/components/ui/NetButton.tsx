@@ -12,17 +12,19 @@ export const ok = (status = 200, label: string = wire.badges.ok): NetResult => (
 
 type Variant = 'primary' | 'ghost';
 
+/** Hover steps the button up 1px, a press sinks it 1px below rest at scale .985 (fine pointers). */
 const base =
-  'relative inline-flex min-h-12 items-center justify-center gap-2.5 rounded-md px-6 font-display text-body font-semibold transition-[background-color,border-color,transform] duration-200 ease-out-cubic active:scale-[0.98] disabled:cursor-progress';
+  'relative inline-flex min-h-12 items-center justify-center gap-2.5 rounded-md px-6 font-body text-body font-semibold transition-[background-color,border-color,color,transform] duration-150 ease-out-cubic hover:-translate-y-px active:translate-y-px active:scale-[0.985] active:duration-[90ms] disabled:cursor-progress';
 const variants: Record<Variant, string> = {
   primary: 'bg-warm text-on-neon shadow-glow-amber hover:bg-warm-soft',
   ghost: 'border border-edge-strong bg-base-1/50 text-fg hover:border-neon hover:text-neon',
 };
 
 /**
- * Every action modeled as a fake network request (legacy lib/interaction/net_button.dart):
- * press → 300ms "handshake" (spinner, disabled) → action → floating status badge
- * (`200 OK` green / error red, announced to screen readers). Reduced motion skips the handshake.
+ * Every action modeled as a network request (legacy lib/interaction/net_button.dart): a 300ms
+ * "handshake" (spinner, disabled) and a floating status badge (`200 OK` green / error red, announced
+ * to screen readers). The UI answers before the "server": the action itself starts at once and the
+ * handshake plays alongside it (it used to wait 300ms first). Reduced motion skips the handshake.
  */
 export function NetButton({
   label,
@@ -44,16 +46,15 @@ export function NetButton({
   async function activate() {
     if (phase !== 'idle') return;
     const reduced = prefersReducedMotion();
+    // The action starts now; the handshake is only the look of it.
+    const request = Promise.resolve()
+      .then(onRequest)
+      .catch((): NetResult => ({ ok: false, status: 500, label: wire.badges.error }));
     if (!reduced) {
       setPhase('handshaking');
-      await new Promise((r) => setTimeout(r, MOTION.handshake));
+      await Promise.all([request, new Promise((r) => setTimeout(r, MOTION.handshake))]);
     }
-    let result: NetResult;
-    try {
-      result = await onRequest();
-    } catch {
-      result = { ok: false, status: 500, label: wire.badges.error };
-    }
+    const result = await request;
     setPhase(result.ok ? 'ok' : 'error');
     if (ref.current) {
       const { x, y } = centerOf(ref.current);

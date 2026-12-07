@@ -9,7 +9,7 @@ export interface UiStrings {
     home: string;
     about: string;
     skills: string;
-    work: string;
+    projects: string;
     approach: string;
     experience: string;
     contact: string;
@@ -75,7 +75,7 @@ export const ui: Localized<UiStrings> = {
       home: 'Home',
       about: 'About',
       skills: 'Skills',
-      work: 'My Work',
+      projects: 'Projects',
       approach: 'Approach',
       experience: 'Experience',
       contact: 'Get in touch',
@@ -97,7 +97,7 @@ export const ui: Localized<UiStrings> = {
     brand: 'Life of a Request',
     heroTitle: 'Software Engineer',
     heroSubtitle: 'Building innovative solutions with Flutter, Python, and AI.',
-    heroCtaWork: 'See My Work',
+    heroCtaWork: 'See Projects',
     heroCtaContact: 'Get in touch',
     aboutTeaserTitle: 'About Me',
     aboutTeaserCta: 'Read my full story',
@@ -116,7 +116,7 @@ export const ui: Localized<UiStrings> = {
     cvSectionTitle: 'CV',
     cvSectionSubtitle: 'Tap the preview to view it full-size, or download the PDF.',
 
-    workPageTitle: 'My Work',
+    workPageTitle: 'Projects',
     workPageSubtitle: 'Case studies & selected projects.',
     backToProjects: 'Back to Projects',
     projectOverview: 'Project Overview',
@@ -138,7 +138,7 @@ export const ui: Localized<UiStrings> = {
       home: 'الرئيسية',
       about: 'نبذة عني',
       skills: 'المهارات',
-      work: 'أعمالي',
+      projects: 'المشاريع',
       approach: 'النهج',
       experience: 'الخبرة',
       contact: 'تواصل معي',
@@ -159,7 +159,7 @@ export const ui: Localized<UiStrings> = {
     brand: 'حياة طلب',
     heroTitle: 'مهندس برمجيات',
     heroSubtitle: 'أبني حلولاً مبتكرة باستخدام Flutter وPython والذكاء الاصطناعي.',
-    heroCtaWork: 'شاهد أعمالي',
+    heroCtaWork: 'شاهد المشاريع',
     heroCtaContact: 'تواصل معي',
     aboutTeaserTitle: 'نبذة عني',
     aboutTeaserCta: 'اقرأ قصتي كاملة',
@@ -178,7 +178,7 @@ export const ui: Localized<UiStrings> = {
     cvSectionTitle: 'السيرة الذاتية',
     cvSectionSubtitle: 'اضغط على المعاينة لعرضها بالحجم الكامل، أو نزّل ملف PDF.',
 
-    workPageTitle: 'أعمالي',
+    workPageTitle: 'المشاريع',
     workPageSubtitle: 'دراسات حالة ومشاريع مختارة.',
     backToProjects: 'العودة إلى المشاريع',
     projectOverview: 'نظرة عامة على المشروع',

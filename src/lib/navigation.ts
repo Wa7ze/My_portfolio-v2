@@ -1,5 +1,6 @@
 import { sectionById, sectionForHash } from '../content/sections';
 import type { SectionId } from '../content/types';
+import { replayBuild } from './buildIn';
 import { afterIntro } from './introSignal';
 import { navJump } from '../story/lib/scrollMap';
 import { jumpToY, offsetTop, scrollToY } from './smoothScroll';
@@ -29,6 +30,8 @@ export function goToSection(id: SectionId, fixedMs?: number): void {
   if (!el) return;
   // During the on-load intro scrolling is locked: the jump runs as soon as the intro is over.
   afterIntro(() => jumpTo(el, fixedMs));
+  // The section builds itself again as the jump lands (lib/buildIn.ts).
+  replayBuild(id);
   cancelPendingHash();
   replaceHash(sectionById(id).hash);
   // Move keyboard focus to the section so Tab continues from there.
@@ -53,8 +56,24 @@ declare global {
   }
 }
 
-/** The section named in the URL at load (index.html strips the hash so the browser can't jump). */
+/** True when this load is a refresh of the page (not a fresh visit or a followed link). */
+function isReload(): boolean {
+  const nav = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
+  return nav?.type === 'reload';
+}
+
+/**
+ * The section named in the URL at load (index.html strips the hash so the browser can't jump). A
+ * refresh always starts at Home (user decision 2026-12-06): the hash there is only the scroll sync's
+ * record of where the visitor was, so it is dropped. A followed or shared #section link still goes
+ * to its section.
+ */
 function initialTarget() {
+  if (isReload()) {
+    window.__initialHash = '';
+    replaceHash(sectionById('home').hash);
+    return null;
+  }
   const target = sectionForHash(window.__initialHash ?? window.location.hash);
   return target && target.id !== 'home' ? target : null;
 }

@@ -1,6 +1,6 @@
 import { createElement, memo, type CSSProperties, type FC, type ReactNode } from 'react';
 import { GuideLine, initialLayerTransform, TravellingHead } from './journey';
-import { Backdrop, StoryDefs, ToneWash } from './parts/Defs';
+import { StoryDefs, ToneWash } from './parts/Defs';
 import { scenes } from './scenes';
 import type { StoryScene } from './scenes/types';
 import { layerId, PARALLAX, STAGE_IDS, type LayerName } from './world';
@@ -120,7 +120,7 @@ function Band({
  * Fixed full-viewport layer BEHIND all content (z-story, pointer-events none, hidden from
  * assistive tech). Below 1024px it is dimmed (--story-opacity). Stacked bands (bottom → top):
  *
- *   #story-base     defs + the screen-fixed backdrop wall
+ *   #story-base     defs (the walls' tone and grid are the ground below the stage: Ground.tsx)
  *   bg × 6          one band per scene (0.6×), so its tone cross-fade is a CSS opacity
  *   line (1×)       the guide line (behind the furniture)
  *   mid × 6 (1×)    one band per scene
@@ -139,6 +139,9 @@ export const StoryStage = memo(function StoryStage() {
   return (
     <div
       aria-hidden="true"
+      // The story is laid out left to right in its own space (Arabic mirrors it, and counter-flips its
+      // text): its SVG text must never inherit the page's RTL, which anchors `start` at the far end.
+      dir="ltr"
       className="pointer-events-none fixed inset-0 z-story overflow-hidden"
       style={{ opacity: 'var(--story-opacity)' }}
     >
@@ -152,7 +155,6 @@ export const StoryStage = memo(function StoryStage() {
           xmlns="http://www.w3.org/2000/svg"
         >
           <StoryDefs />
-          <Backdrop />
         </svg>
         <SceneBands layer="bg" k={PARALLAX.bg} fade />
         <Band id="story-band-line" k={PARALLAX.mid}>

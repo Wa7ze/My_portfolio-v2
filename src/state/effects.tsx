@@ -1,4 +1,5 @@
 import { createContext, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
+import { groundPing } from '../lib/ground';
 import { MOTION } from '../lib/motion';
 
 /**
@@ -70,8 +71,11 @@ export function EffectsProvider({ children }: { children: ReactNode }) {
       window.setTimeout(() => set((list) => list.filter((x) => x.id !== item.id)), lifetime);
     }
     return {
-      addPing: (x, y, label) =>
-        add(setPings, { id: nextId.current++, x, y, label }, 6, MOTION.ping + EXTRA_LIFETIME),
+      addPing: (x, y, label) => {
+        // The ping also ripples through the gravity-grid ground.
+        groundPing(x, y);
+        add(setPings, { id: nextId.current++, x, y, label }, 6, MOTION.ping + EXTRA_LIFETIME);
+      },
       addBadge: (x, y, text, isError) =>
         add(setBadges, { id: nextId.current++, x, y, text, isError }, 4, MOTION.badgeFloat + EXTRA_LIFETIME),
       addRedirect: (x, y, text) =>

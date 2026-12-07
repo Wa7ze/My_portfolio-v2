@@ -1,5 +1,5 @@
 // Site checks for pass 5 (not story scenes): reload starts at the top with the intro, deep links
-// after the intro, the favicon / site name, and the cursor ink (trail, drawing anchored to the page).
+// after the intro, the favicon / site name, and the cursor ink (no trail; drawing anchored to the page).
 // Usage: node scripts/shoot-site.mjs [base] [outDir]
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -41,7 +41,12 @@ const bootDone = (page) =>
   check('reload: the intro plays again', after.intro === 'playing', `data-intro=${after.intro}`);
   await page.waitForTimeout(3500);
   await page.screenshot({ path: join(outDir, 'reload-2-after-intro.png') });
-  check('reload: title', (await page.title()) === "Mazen's Life of a Request", await page.title());
+  // Tab title (user decision 2026-12-05): name, role and the site's story.
+  check(
+    'reload: title',
+    (await page.title()) === 'Mazen Matran | Software Engineer · Life of a Request',
+    await page.title(),
+  );
   await ctx.close();
 }
 
@@ -125,7 +130,11 @@ const bootDone = (page) =>
   await page.evaluate(() =>
     [...document.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'AR')?.click(),
   );
-  await page.waitForTimeout(500);
+  await page.waitForFunction(
+    () => document.documentElement.dir === 'rtl' && !document.documentElement.dataset.morphing,
+    null,
+    { timeout: 8000 },
+  );
   check('Arabic title', (await page.title()) === 'مازن: حياة طلب', await page.title());
   // Contact sheet of every icon size on a light and a dark strip (how a tab bar shows them).
   const files = [
@@ -197,6 +206,12 @@ const bootDone = (page) =>
     } else await page.screenshot({ path: file });
     return file;
   };
+  // Wait until the page has painted two more frames (the cursor canvas draws on gsap.ticker, which can
+  // run behind wall-clock time in a busy headless browser): canvas reads then see the latest pointer.
+  const settled = () =>
+    page.evaluate(
+      () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(true)))),
+    );
   // Find an empty spot: a story gap (StorySpacer) brought into view.
   const gap = await page.evaluate(() => {
     const spacer = document.querySelector('.story-gap');
@@ -208,8 +223,8 @@ const bootDone = (page) =>
   const at = await page.evaluate(() => ({ cx: innerWidth * 0.3, cy: innerHeight * 0.5 }));
   check('ink: found an empty area', gap);
 
-  // Moving trail (35% at its brightest; 0.25s, then a 0.2s fade). Playwright's mouse is too slow for a
-  // 0.45s trail, so the sweep is played in the page as real pointer events (~8ms per point).
+  // Plain pointer moves leave NO ink (the moving trail was removed, user decision 2026-12-05). A fast
+  // sweep is played in the page as real pointer events (~8ms per point), then the canvas is read.
   const sweep = (pts, buttons = 0) =>
     page.evaluate(
       async ({ pts: all, buttons: b }) => {
@@ -233,47 +248,45 @@ const bootDone = (page) =>
       },
       { pts, buttons },
     );
-  // Max alpha + lit pixel count on the canvas, away from the cursor node at (px, py) and its hover
-  // ring (r = 28, drawn when the pointer ends over a link).
-  const trailStats = (px, py) =>
+  // Lit pixel count on the ink canvas, away from the cursor node at (px, py) and its hover ring
+  // (r = 28, drawn when the pointer ends over a link).
+  const inkStats = (px, py) =>
     page.evaluate(
       ({ px: x0, py: y0 }) => {
-        const c = document.querySelector('canvas');
+        const c = document.querySelector('canvas[data-ink]');
         const { width: w, height: h } = c;
         const d = c.getContext('2d').getImageData(0, 0, w, h).data;
         const dpr = w / innerWidth;
         let max = 0;
         let k = 0;
+        const box = [Infinity, Infinity, -Infinity, -Infinity];
         for (let y = 0; y < h; y += 2)
           for (let x = 0; x < w; x += 2) {
             const ex = x / dpr - x0;
             const ey = y / dpr - y0;
             if (ex * ex + ey * ey < 34 * 34) continue;
             const a = d[(y * w + x) * 4 + 3];
-            if (a > 8) k++;
+            if (a > 8) {
+              k++;
+              box[0] = Math.min(box[0], x / dpr);
+              box[1] = Math.min(box[1], y / dpr);
+              box[2] = Math.max(box[2], x / dpr);
+              box[3] = Math.max(box[3], y / dpr);
+            }
             max = Math.max(max, a);
           }
-        return { max: max / 255, k };
+        return { max: max / 255, k, box: k ? box.map(Math.round) : null };
       },
       { px, py },
     );
-  const trailPts = Array.from({ length: 31 }, (_, i) => [200 + i * 25, 300 + Math.sin(i / 4) * 80]);
-  const tailEnd = trailPts[trailPts.length - 1];
-  await sweep(trailPts);
-  const t0 = Date.now();
-  const tA = await trailStats(...tailEnd);
-  await frame('trail-0.1s');
-  check(
-    'ink: the moving trail is faint (peak alpha <= 0.35)',
-    tA.k > 0 && tA.max <= 0.36,
-    `peak=${tA.max.toFixed(2)} pixels=${tA.k}`,
-  );
-  await page.waitForTimeout(Math.max(0, 330 - (Date.now() - t0)));
-  await frame('trail-0.35s');
-  await page.waitForTimeout(Math.max(0, 560 - (Date.now() - t0)));
-  const tC = await trailStats(...tailEnd);
-  await frame('trail-0.55s-gone');
-  check('ink: the moving trail is gone after ~0.45s', tC.k === 0, `pixels=${tC.k}`);
+  const sweepPts = Array.from({ length: 31 }, (_, i) => [200 + i * 25, 300 + Math.sin(i / 4) * 80]);
+  const sweepEnd = sweepPts[sweepPts.length - 1];
+  await sweep(sweepPts);
+  // Let the cursor canvas draw the node at the sweep's end (it renders on the next frames).
+  await settled();
+  const tA = await inkStats(...sweepEnd);
+  await frame('move-no-trail');
+  check('ink: plain pointer moves leave no trail', tA.k === 0, `pixels=${tA.k} at ${JSON.stringify(tA.box)}`);
 
   // Drawing: a face (head circle, two eyes, a smile) on empty space.
   const { cx, cy } = at;
@@ -333,7 +346,7 @@ const bootDone = (page) =>
   const inkState = (win = null) =>
     page.evaluate(
       ({ mx: px, my: py, win: r }) => {
-        const c = document.querySelector('canvas');
+        const c = document.querySelector('canvas[data-ink]');
         const { width: w, height: h } = c;
         const d = c.getContext('2d').getImageData(0, 0, w, h).data;
         let sx = 0;
@@ -346,8 +359,10 @@ const bootDone = (page) =>
             const ey = y / dpr - py;
             if (ex * ex + ey * ey < 20 * 20) continue; // the cursor node
             if (r && (x / dpr < r.x0 || x / dpr > r.x1 || y / dpr < r.y0 || y / dpr > r.y1)) continue;
-            // Core strokes only (alpha well above the glow).
-            if (d[(y * w + x) * 4 + 3] > 200) {
+            // Core strokes only (alpha well above the glow at 0.18). A 128 cut, not 200: at the
+            // fractional offsets a smooth scroll leaves, anti-aliasing moves many 5px-wide core pixels
+            // across 200, which made the count jitter by ~10% between two identical drawings.
+            if (d[(y * w + x) * 4 + 3] > 128) {
               sx += x / dpr;
               sy += y / dpr;
               k++;
@@ -361,10 +376,11 @@ const bootDone = (page) =>
   const smile = (dy) => ({ x0: cx - 80, x1: cx + 80, y0: cy + 15 - dy, y1: cy + 90 - dy });
   // Measure, scroll 300px with the wheel, measure again: all within the 1.5s hold of every point.
   const clip = { x: cx - 260, y: cy - 520, width: 520, height: 720, type: 'jpeg', quality: 85 };
-  // Park the cursor away from the smile (the trail is off while the drawing is visible).
+  // Park the cursor away from the smile.
   mx = cx + 300;
   my = cy + 200;
   await page.mouse.move(mx, my);
+  await settled();
   const s1 = await inkState(smile(0));
   const f1 = await frame('draw-face', clip);
   const y0 = await page.evaluate(() => scrollY);
@@ -373,6 +389,7 @@ const bootDone = (page) =>
     .waitForFunction((t) => Math.abs(scrollY - t) < 0.5, y0 + 300, { polling: 'raf', timeout: 2000 })
     .catch(() => {});
   const y1 = await page.evaluate(() => scrollY);
+  await settled();
   const s2 = await inkState(smile(y1 - y0));
   console.log('  face drawn + scrolled + measured in', Date.now() - tDraw, 'ms');
   await frame('draw-face-after-scroll', clip);
@@ -385,12 +402,12 @@ const bootDone = (page) =>
       Math.abs(s1.cx - s2.cx) <= 2,
     `scroll=${Math.round(y1 - y0)} drawing moved=${moved.toFixed(1)} (x drift ${(s1.cx - s2.cx).toFixed(1)}) pixels=${s1.k}/${s2.k}`,
   );
-  // Hover elsewhere while the drawing is still visible: no trail.
+  // Hover elsewhere while the drawing is still visible: still no trail.
   await mouse.move(cx + 400, cy - 200, { steps: 4 });
   await mouse.move(cx + 600, cy + 100, { steps: 4 });
   const trailOff = await page.evaluate(
     ({ x, y }) => {
-      const c = document.querySelector('canvas');
+      const c = document.querySelector('canvas[data-ink]');
       const dpr = c.width / innerWidth;
       const d = c.getContext('2d').getImageData((x + 380) * dpr, (y - 260) * dpr, 160 * dpr, 140 * dpr).data;
       let a = 0;
@@ -408,13 +425,14 @@ const bootDone = (page) =>
   await frame('draw-faded');
   const s3 = await inkState();
   check('ink: the drawing fades out (~2s)', s3.k === 0, `pixels=${s3.k}`);
-  // Trail is back once the drawing has faded.
+  // Plain moves after the drawing faded: still no ink.
   await sweep(Array.from({ length: 21 }, (_, i) => [300 + i * 20, 500]));
   mx = 700;
   my = 500;
-  const s4 = await trailStats(mx, my);
-  await frame('trail-back');
-  check('ink: the trail comes back after the drawing faded', s4.k > 0, `pixels=${s4.k}`);
+  await settled();
+  const s4 = await inkStats(mx, my);
+  await frame('move-after-draw');
+  check('ink: plain moves after a drawing leave no ink', s4.k === 0, `pixels=${s4.k}`);
 
   // Dragging that starts on text selects text and draws nothing.
   await page.waitForTimeout(1000);

@@ -1,4 +1,6 @@
+import { useEffect, useRef } from 'react';
 import { prefersReducedMotion } from '../../lib/motion';
+import { topLayer } from '../../lib/topLayer';
 import { useEffectsState } from '../../state/effects';
 
 /**
@@ -11,10 +13,18 @@ export function EffectsLayer() {
   const reduced = prefersReducedMotion();
   // Error badges carry meaning a sighted user gets from colour; announce the latest one.
   const lastError = badges.filter((b) => b.isError).at(-1);
+  // Pings and badges belong to the cursor: top layer, above the image viewer (lib/topLayer.ts).
+  const layerRef = useRef<HTMLDivElement>(null);
+  useEffect(() => topLayer(layerRef.current), []);
 
   return (
     <>
-      <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-effects overflow-hidden">
+      <div
+        ref={layerRef}
+        aria-hidden="true"
+        popover="manual"
+        className="pointer-events-none fixed inset-0 z-effects top-layer overflow-hidden"
+      >
         {pings.map((p) => (
           <div key={p.id} className="absolute" style={{ left: p.x, top: p.y }}>
             {!reduced && (

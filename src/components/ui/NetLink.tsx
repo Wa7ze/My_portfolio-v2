@@ -1,5 +1,6 @@
 import type { MouseEvent, ReactNode } from 'react';
 import { wire } from '../../content/strings';
+import { emitPakMood } from '../../lib/events';
 import { centerOf, useEffects } from '../../state/effects';
 
 /**
@@ -24,6 +25,7 @@ export function NetLink({
   function onClick(e: MouseEvent<HTMLAnchorElement>) {
     const { x, y } = centerOf(e.currentTarget);
     addRedirect(x, y, isMail ? wire.badges.smtp : wire.badges.redirect);
+    emitPakMood('wink');
   }
 
   return (

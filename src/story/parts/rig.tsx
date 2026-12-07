@@ -1,6 +1,6 @@
 import { gsap } from '../../lib/gsap';
 import { HEAD_H, type Pt } from '../world';
-import { HAND_SHAPES, RIG, type HandShape, type Limb3, type Pose } from './skeleton';
+import { HAND_SHAPES, RIG, spineRotations, type HandShape, type Limb3, type Pose } from './skeleton';
 
 /*
  * Human, jointed bodies: KINEMATICS (STORY.md "Characters" + "Arms and limbs"). Side / ¾ profile,
@@ -15,7 +15,9 @@ import { HAND_SHAPES, RIG, type HandShape, type Limb3, type Pose } from './skele
  *   root (hip; rotate = hip shift / chair tip)
  *   ├─ leg F  hip ▸ thigh ▸ knee ▸ shin ▸ ankle ▸ shoe
  *   ├─ hips (seat)
- *   ├─ torso (lean, rotate at hip) > breath (idle scaleY) > far arm, chest, clothes, neck stub
+ *   ├─ torso = lower spine (rotate lean × 0.4 at the hip): stomach, waist, hips of the clothes
+ *   │   └─ chest = upper spine (rotate lean × 0.6 at mid-spine) > far arm, breath (idle scaleY) >
+ *   │      chest, shoulder line, clothes, neck stub
  *   ├─ leg N
  *   └─ (the near arm is NOT here: <RigNear> draws it in the scene's `Near` layer, above Pak's head,
  *       inside a twin chain root-n > torso-near that the root and torso lean also drive)
@@ -26,7 +28,7 @@ import { HAND_SHAPES, RIG, type HandShape, type Limb3, type Pose } from './skele
  * tips the chest forward (+x). Poses are plain data built with 2-bone IK (`makePose`).
  */
 
-export { RIG, type Limb3, type Pose, type Skin } from './skeleton';
+export { RIG, spineRotations, type Limb3, type Pose, type Skin } from './skeleton';
 
 /* ------------------------------------------------------------------ kinematics */
 
@@ -38,6 +40,24 @@ export function rot(p: Pt, a: number): Pt {
   return { x: p.x * c - p.y * s, y: p.x * s + p.y * c };
 }
 const add = (a: Pt, b: Pt): Pt => ({ x: a.x + b.x, y: a.y + b.y });
+
+const MID = RIG.spine.mid;
+const LOWER = RIG.spine.lower;
+
+/**
+ * A point of the UPPER body (chest, shoulders, neck; body coordinates) to scene-local, through the
+ * chain hip > lower spine (root + lower share) > mid-spine > upper spine (root + lean).
+ */
+export function upperPoint(hip: Pt, root: number, lean: number, p: Pt): Pt {
+  const mid = add(hip, rot(MID, root + lean * LOWER));
+  return add(mid, rot({ x: p.x - MID.x, y: p.y - MID.y }, root + lean));
+}
+
+/** The inverse: a scene-local point in the upper body's frame (body coordinates). */
+export function toUpper(hip: Pt, root: number, lean: number, q: Pt): Pt {
+  const mid = add(hip, rot(MID, root + lean * LOWER));
+  return add(MID, rot({ x: q.x - mid.x, y: q.y - mid.y }, -(root + lean)));
+}
 
 /**
  * 2-bone IK in the parent's frame. Returns [upper, lower] rotations so that a chain starting at
@@ -84,7 +104,7 @@ export function makePose(spec: PoseSpec): Pose {
   const local = (p: Pt, frame: number) => rot({ x: p.x - spec.hip.x, y: p.y - spec.hip.y }, -frame);
   const arm = (reach: Reach, shoulder: Pt, bend: 1 | -1, wrist: number): Limb3 => {
     if (!isPt(reach)) return reach;
-    const [a, b] = ik(shoulder, local(reach, root + lean), RIG.upper, RIG.fore, bend);
+    const [a, b] = ik(shoulder, toUpper(spec.hip, root, lean, reach), RIG.upper, RIG.fore, bend);
     return [a, b, wrist];
   };
   const leg = (reach: Reach, hip: Pt, bend: 1 | -1, ankle: number): Limb3 => {
@@ -104,7 +124,7 @@ export function makePose(spec: PoseSpec): Pose {
 
 /** Top of the neck stub (where the head's bottom sits), scene-local. */
 export function neckAt(hip: Pt, pose: Pick<Pose, 'root' | 'lean'>): Pt {
-  return add(hip, rot(RIG.neck, pose.root + pose.lean));
+  return upperPoint(hip, pose.root, pose.lean, RIG.neck);
 }
 
 /** Head centre + tilt for a head docked on this pose (the head tilts by half the lean). */
@@ -116,7 +136,7 @@ export function headAt(hip: Pt, pose: Pick<Pose, 'root' | 'lean'>): Pt & { tilt:
 
 /** Shoulder position (scene-local) for a pose. */
 export function shoulderAt(hip: Pt, pose: Pick<Pose, 'root' | 'lean'>, side: 'N' | 'F' = 'N'): Pt {
-  return add(hip, rot(side === 'N' ? RIG.shoulderN : RIG.shoulderF, pose.root + pose.lean));
+  return upperPoint(hip, pose.root, pose.lean, side === 'N' ? RIG.shoulderN : RIG.shoulderF);
 }
 
 /* ------------------------------------------------------------------ timeline helpers */
@@ -124,6 +144,7 @@ export function shoulderAt(hip: Pt, pose: Pick<Pose, 'root' | 'lean'>, side: 'N'
 const JOINTS = [
   'root',
   'torso',
+  'chest',
   'armN-u',
   'armN-l',
   'armN-h',
@@ -143,6 +164,7 @@ type JointName = (typeof JOINTS)[number];
 const DEPTH: Record<JointName, number> = {
   root: 0,
   torso: 0,
+  chest: 0,
   'armN-u': 0,
   'armN-l': 1,
   'armN-h': 2,
@@ -158,7 +180,7 @@ const DEPTH: Record<JointName, number> = {
 };
 
 function values(p: Pose): number[] {
-  return [p.root, p.lean, ...p.armN, ...p.armF, ...p.legN, ...p.legF];
+  return [p.root, ...spineRotations(p.lean), ...p.armN, ...p.armF, ...p.legN, ...p.legF];
 }
 
 /**
@@ -169,12 +191,14 @@ function values(p: Pose): number[] {
 const target = (id: string, j: JointName) =>
   j === 'torso'
     ? [`#${id}-torso`, `#${id}-torso-near`]
-    : j === 'root'
-      ? [`#${id}-root`, `#${id}-root-n`]
-      : `#${id}-${j}`;
+    : j === 'chest'
+      ? [`#${id}-chest`, `#${id}-chest-near`]
+      : j === 'root'
+        ? [`#${id}-root`, `#${id}-root-n`]
+        : `#${id}-${j}`;
 
 /** Idle group ids of a rig (for lib/idle.ts channels; the root's idle also drives its twin). */
-export const idleOf = (id: string, j: Exclude<JointName, 'torso'>) =>
+export const idleOf = (id: string, j: Exclude<JointName, 'torso' | 'chest'>) =>
   j === 'root' ? `#${id}-root-i, #${id}-root-n-i` : `#${id}-${j}-i`;
 
 /** Sets every joint origin (each joint rotates about its own 0,0) and the starting pose. */
@@ -182,7 +206,7 @@ export function setPose(id: string, pose: Pose) {
   const v = values(pose);
   JOINTS.forEach((j, i) => {
     gsap.set(target(id, j), { svgOrigin: '0 0', rotation: v[i] });
-    if (j !== 'torso') gsap.set(idleOf(id, j), { svgOrigin: '0 0' });
+    if (j !== 'torso' && j !== 'chest') gsap.set(idleOf(id, j), { svgOrigin: '0 0' });
   });
 }
 

@@ -64,8 +64,8 @@ function sectionBody(id: SectionId): { title: string; body: string } | null {
         body: projects
           .map(
             (p) =>
-              `<article><h3>${esc(p.title)}</h3><p>${esc(p.summary)}</p><p>${esc(p.tags.join(' · '))}</p>` +
-              `<p>${esc(p.overview)}</p><p>${a(p.githubUrl, t.viewOnGithub)}</p></article>`,
+              `<article><h3>${esc(p.title)}</h3><p>${esc(p.summary.en)}</p><p>${esc(p.tags.join(' · '))}</p>` +
+              `<p>${esc(p.overview.en)}</p>${p.githubUrl ? `<p>${a(p.githubUrl, t.viewOnGithub)}</p>` : ''}</article>`,
           )
           .join(''),
       };
@@ -144,7 +144,9 @@ function llmsTxt(): string {
     ]),
     `## ${t.workPageTitle}`,
     '',
-    ...projects.map((p) => `- [${p.title}](${p.githubUrl}): ${p.summary}`),
+    ...projects.map((p) =>
+      p.githubUrl ? `- [${p.title}](${p.githubUrl}): ${p.summary.en}` : `- ${p.title}: ${p.summary.en}`,
+    ),
     '',
     `## ${t.skillsTitle}`,
     '',

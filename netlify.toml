@@ -39,6 +39,19 @@
   [headers.values]
     Cache-Control = "public, max-age=31536000, immutable"
 
+# Baked story art: every file name carries the hash of what it draws (npm run bake), so a change is
+# always a new URL.
+[[headers]]
+  for = "/story/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
+# Icons keep their names; a day fresh, then revalidated in the background.
+[[headers]]
+  for = "/icons/*"
+  [headers.values]
+    Cache-Control = "public, max-age=86400, stale-while-revalidate=604800"
+
 [[headers]]
   for = "/*"
   [headers.values]
