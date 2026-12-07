@@ -21,7 +21,7 @@ import { Projects } from './components/sections/Projects';
 import { Skills } from './components/sections/Skills';
 import { LightboxProvider } from './components/ui/Lightbox';
 import { gsap, ScrollTrigger } from './lib/gsap';
-import { prefersReducedMotion } from './lib/motion';
+import { isPhoneLite, prefersReducedMotion } from './lib/motion';
 import { goToInitialHash, onActiveSectionChanged } from './lib/navigation';
 import { initSmoothScroll } from './lib/smoothScroll';
 import { EffectsProvider } from './state/effects';
@@ -30,7 +30,7 @@ import { getScrollState, refreshScrollStore, startScrollStore, subscribeScroll }
 import { startBuildIns } from './lib/buildIn';
 import { loadDisplayFont } from './lib/displayFont';
 import { signalIntroDone } from './lib/introSignal';
-import { whenStoryReady } from './lib/storyReady';
+import { markStoryReady, whenStoryReady } from './lib/storyReady';
 
 /** The story (stage, timeline, ?debug overlay): a lazy chunk, so the content shell comes first. */
 const StoryRoot = lazy(() => import('./story/StoryRoot'));
@@ -62,9 +62,12 @@ function Site() {
     <>
       {/* The whole site sits on the gravity grid: below the story, which stands in front of it. */}
       <Ground ticker={gsap.ticker} />
-      <Suspense fallback={null}>
-        <StoryRoot />
-      </Suspense>
+      {/* Phones get no story (lib/motion.ts "phone lite"): its chunk never loads. */}
+      {!isPhoneLite() && (
+        <Suspense fallback={null}>
+          <StoryRoot />
+        </Suspense>
+      )}
       <SkipLink />
       <NavBar />
       {/* No pinning (STORY.md): sections and short gaps in normal flow. Each scene is tied to its
@@ -119,13 +122,16 @@ function useStartup() {
     // The boot loader stays up until the story chunk has mounted (its intro takes the screen first).
     let raf = 0;
     let cancelled = false;
+    // Phone lite: no story to wait for, and no intro to play.
+    const lite = isPhoneLite();
+    if (lite) markStoryReady();
     void whenStoryReady().then(({ timedOut }) => {
       if (cancelled) return;
       // The first screen is up: the display face loads while the intro plays.
       loadDisplayFont();
       // The sections build themselves in as they are reached (after the intro).
       startBuildIns();
-      if (timedOut) signalIntroDone(); // no story: nothing will play an intro
+      if (timedOut || lite) signalIntroDone(); // no story: nothing will play an intro
       raf = requestAnimationFrame(() => {
         goToInitialHash({ instant });
         ScrollTrigger.refresh();

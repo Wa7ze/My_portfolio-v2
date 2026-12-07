@@ -25,6 +25,9 @@
           document.documentElement.dir = 'rtl';
         }
       } catch (e) {}
+      // Phone lite (lib/motion.ts): touch screens under 1024px, no story and no motion.
+      if (matchMedia('(pointer: coarse) and (max-width: 1023px)').matches)
+        document.documentElement.dataset.lite = '';
     </script>
     <meta
       name="description"

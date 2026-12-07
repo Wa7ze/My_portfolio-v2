@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { prefersReducedMotion } from '../lib/motion';
 
 /**
  * Dark / light theme (STORY.md "Color system"): dark by default, the choice remembered in
@@ -17,7 +18,20 @@ function read(): ThemeMode {
   return document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
 }
 
+/**
+ * Switches the theme as a fade (user request 2026-12-07): the whole page, story art and grid canvas
+ * included, cross-fades from the old theme into the new one (a view transition; its timing is in
+ * global.css). Instant without view transitions, under reduced motion, or during a language morph.
+ */
 export function setTheme(mode: ThemeMode): void {
+  const doc = document as Document & { startViewTransition?: (cb: () => void) => unknown };
+  const calm =
+    !doc.startViewTransition || prefersReducedMotion() || document.documentElement.dataset.morphing === 'on';
+  if (calm) applyTheme(mode);
+  else doc.startViewTransition(() => applyTheme(mode));
+}
+
+function applyTheme(mode: ThemeMode): void {
   const root = document.documentElement;
   if (mode === 'light') root.dataset.theme = 'light';
   else delete root.dataset.theme;

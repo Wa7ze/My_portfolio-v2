@@ -85,11 +85,15 @@ Unbounded arrives after the first paint; until then a local Arial sized to its w
   slide 450 ms, never wrap. Click / tap zooms a picture 2.5× (again to fit), Ctrl + wheel zooms 1–6×,
   drag or wheel pans; the cursor ring shows + / −. Phones: one picture at a time. Reduced motion: fades.
 - **Language switch** (`lib/localeMorph.ts`): the pieces on screen glide to their places in the other
-  language while their words glitch into it; the story swings round in 3D to its mirrored side.
-  1.6 s; reduced motion: a cross-fade.
+  language while their words glitch into it; the story slides out the way the new language reads
+  from and its mirrored side slides in from the other edge. 1.6 s; reduced motion: a cross-fade.
+- **Theme switch** (`state/theme.ts`): a view transition cross-fades the whole page into the other
+  theme over 700 ms (instant without view transitions or under reduced motion).
 - **Ground**: damped springs, sleeps when still. Pings ripple through it.
 - **Pak's moods**: gaze, sleep / wake, dizzy, wink (time-based, never on the scrubbed timeline).
 - Reduced motion: static key frames, no intro, no moods, a still grid.
+- **Phones (stopgap)**: touch screens under 1024 px get no story and no motion at all (`isPhoneLite`,
+  `<html data-lite>`), until a phone version is designed.
 
 ## Layers (bottom → top)
 

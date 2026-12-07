@@ -8,8 +8,8 @@ import { prefersReducedMotion } from './motion';
  *    it was to its place in the other language (FLIP: measured before and after the switch);
  *  - its words glitch while they travel (scrambled glyphs, Latin / Arabic / wire symbols) and lock
  *    into the new language from the reading start as they land;
- *  - the story scene behind swings round in 3D into its mirrored side; its counter-flipped signs
- *    switch while the scene is edge-on, so they never read backwards.
+ *  - the story scene behind slides out sideways and its mirrored side slides in from the other
+ *    edge; its counter-flipped signs switch while it is off screen, so they never read backwards.
  * Over MORPH_MS (the build-in speed). Reduced motion: a short cross-fade. The text scramble only
  * writes the text nodes' values and puts the real text back at the end (React's own text is never
  * replaced); pieces keep their final height while their text scrambles, so nothing else reflows.
@@ -144,14 +144,25 @@ export async function morphLocale(commit: () => void, fromRtl: boolean): Promise
     );
   }
 
-  // ---- The scene swings round (its signs switch while it is edge-on).
+  // ---- The scene slides across (user request 2026-12-07): the old scene leaves the way the new
+  // language reads from (English → Arabic: out to the left; back: out to the right), and the
+  // mirrored one comes in from the other side. The stage is already mirrored by the commit, so the
+  // first half shows it mirrored back (scaleX(-1) about the viewport centre = the old scene); the
+  // flip and the signs' reading direction switch at the midpoint, while it is off screen.
   const stage = document.getElementById('story-stage');
+  const out = fromRtl ? 100 : -100;
   const swing = stage?.animate(
     [
-      { transform: 'perspective(2200px) rotateY(180deg)' },
-      { transform: 'perspective(2200px) rotateY(0deg)' },
+      { transform: 'translateX(0) scaleX(-1)', easing: 'cubic-bezier(0.55, 0, 0.75, 0.2)' },
+      { transform: `translateX(${out}%) scaleX(-1)`, offset: 0.5 },
+      {
+        transform: `translateX(${-out}%) scaleX(1)`,
+        offset: 0.5,
+        easing: 'cubic-bezier(0.25, 0.8, 0.45, 1)',
+      },
+      { transform: 'translateX(0) scaleX(1)' },
     ],
-    { duration: MORPH_MS, easing: EASE },
+    { duration: MORPH_MS },
   );
   const midway = window.setTimeout(() => holdTextMirror(null), MORPH_MS / 2);
 
